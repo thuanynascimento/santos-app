@@ -2003,7 +2003,7 @@ window.__startSantos = () => {
 
   /* ---------- telas ---------- */
   let tab = lsGet("santos-aba", "inicio");
-  let openMov = null, openBol = null, bolFormOpen = false, confirmBol = null, editNota = null, showOldPaid = false, exportTxt = null, importOpen = false, shareEntrar = false, shareConfirm = false, renaming = null, newTabTipo = "financeiro", selDay = null, calMonth = null, entFormOpen = null, cartEdit = null, agendaAll = false, evFormOpen = null, confirmEv = null, showPastEv = false;
+  let openMov = null, openBol = null, bolFormOpen = false, confirmBol = null, editNota = null, showOldPaid = false, exportTxt = null, importObj = null, importOpen = false, shareEntrar = false, shareConfirm = false, renaming = null, newTabTipo = "financeiro", selDay = null, calMonth = null, entFormOpen = null, cartEdit = null, agendaAll = false, evFormOpen = null, confirmEv = null, showPastEv = false;
   const subView = {};
   let confirmDel = null;
   function setTabKeep() { renderPanel(); }
@@ -2927,16 +2927,36 @@ window.__startSantos = () => {
           el("div", { class: "share-row" },
             el("button", { type: "button", class: "btn", text: "Copiar", onclick: (e) => { const b = e.currentTarget; const sel = () => { ta.focus(); ta.select(); b.textContent = "Selecionado: toque em Copiar"; }; try { navigator.clipboard.writeText(exportTxt).then(() => { b.textContent = "Copiado!"; }, sel); } catch { sel(); } } }),
             el("button", { type: "button", class: "btn ghost", text: "Fechar", onclick: () => { exportTxt = null; renderPanel(); } })));
+      } else if (importObj) {
+        const bk = importObj.docs, atual = config();
+        const bkAbas = ((bk.config && bk.config.abas) || []).filter((t) => t && t.id && !customTabs().some((a) => a.id === t.id));
+        const faltando = Object.entries(bk).filter(([k, d]) => d && typeof d === "object" && d.kind && d.kind !== "config" && d.kind !== "listacfg" && !docs[k]);
+        const daAba = (id) => faltando.filter(([k, d]) => d.aba === id || k === "carteira-" + id);
+        dados.append(el("p", { class: "mov-sub", text: bkAbas.length ? "Abas que estão na cópia e sumiram daqui. Toque para trazer de volta (nada do que já está no Santos é mudado):" : "Nenhuma aba sumida nesta cópia." }));
+        for (const t of bkAbas) {
+          const n = daAba(t.id).filter(([, d]) => d.kind === "boleto").length;
+          dados.append(el("button", { type: "button", class: "btn", text: "Recuperar " + t.nome + (n ? " (" + n + (n === 1 ? " conta)" : " contas)") : ""), onclick: async () => {
+            const c = config();
+            await put("config", { kind: "config", hidden: c.hidden || [], abas: [...(c.abas || []), t], seeds: c.seeds || [], nomes: c.nomes || {} });
+            for (const [k, d] of daAba(t.id)) await put(k, d);
+            importObj = null; showToast("Pronto: a aba " + t.nome + " voltou."); setTab(t.id);
+          } }));
+        }
+        if (faltando.length) dados.append(el("button", { type: "button", class: "btn ghost", text: "Trazer tudo o que falta (" + faltando.length + ")", onclick: async () => {
+          const c = config();
+          if (bkAbas.length) await put("config", { kind: "config", hidden: c.hidden || [], abas: [...(c.abas || []), ...bkAbas], seeds: c.seeds || [], nomes: c.nomes || {} });
+          for (const [k, d] of faltando) await put(k, d);
+          importObj = null; renderPanel(); showToast("Trouxe " + faltando.length + " registros que faltavam. O que já estava aqui não mudou.");
+        } }));
+        dados.append(el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { importObj = null; renderPanel(); } }));
       } else if (importOpen) {
         dados.append(el("p", { class: "mov-sub", text: "Cole aqui o texto que você copiou em Exportar dados:" }),
           el("textarea", { id: "impTxt", rows: "5", style: "width:100%;font-size:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px;color:var(--fg)" }),
           el("div", { class: "share-row" },
-            el("button", { type: "button", class: "btn", text: "Importar", onclick: async () => {
-              let obj = null; try { obj = JSON.parse($("impTxt").value); } catch {}
+            el("button", { type: "button", class: "btn", text: "Ver o que tem na cópia", onclick: () => {
+              let obj = null; try { obj = JSON.parse($("impTxt").value.trim()); } catch {}
               if (!obj || obj.app !== "santos" || !obj.docs) { showTip("Esse texto não parece um backup do Santos. Copie de novo em Exportar dados."); return; }
-              const ents = Object.entries(obj.docs); let n = 0;
-              for (const [k, d] of ents) { if (d && typeof d === "object" && d.kind) { await put(k, d); n++; } }
-              importOpen = false; renderPanel(); showToast("Importei " + n + " registros. Confira suas abas.");
+              importObj = obj; importOpen = false; renderPanel();
             } }),
             el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { importOpen = false; renderPanel(); } })));
       } else {
