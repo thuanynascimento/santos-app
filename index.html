@@ -2191,6 +2191,24 @@ window.__startSantos = () => {
     return box;
   }
   function renderAgendaTab(p) { renderCalendario(p, false); }
+  function contasProximas(p) {
+    const hoje = isoOf(today0());
+    const lim7 = addDays(hoje, 7);
+    const hid = new Set(config().hidden || []);
+    const cs = boletos().filter((b) => !b.pago && b.vence && b.vence <= lim7 && (b.aba ? isCustom(b.aba) : !hid.has("contas"))).sort((x, y) => (x.vence < y.vence ? -1 : x.vence > y.vence ? 1 : x.criado - y.criado));
+    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas a pagar" }), el("span", { class: "mov-sub", text: "Próximos 7 dias" })));
+    if (!cs.length) { p.append(el("p", { class: "agenda-empty", text: "Nenhuma conta vencendo nos próximos 7 dias." })); return; }
+    const l3 = el("div", { class: "list" }); let last = "";
+    for (const b of cs) {
+      const n = daysUntil(b.vence), lab = n < 0 ? "Vencidas" : diaLabel(b.vence);
+      if (lab !== last) { l3.append(el("div", { class: "day" + (n < 0 ? " late" : ""), text: lab })); last = lab; }
+      l3.append(el("button", { type: "button", class: "ag-row", onclick: () => setTab(b.aba || "contas") },
+        el("span", { class: "ag-dot" + (n < 0 ? " late" : n <= 2 ? " soon" : "") }),
+        el("span", { class: "ag-main" }, el("b", { text: b.nome }), el("span", { text: abaNome(b.aba) + (b.parcelas ? " · " + parcLabel(b) : "") + (n < 0 ? " · venceu " + fmtDue(b.vence) : "") })),
+        el("span", { class: "ag-go", text: "›" })));
+    }
+    p.append(l3);
+  }
   function renderCalendario(p, inicio) {
     const hoje = isoOf(today0());
     if (!selDay) selDay = hoje;
@@ -2238,26 +2256,7 @@ window.__startSantos = () => {
         el("span", { class: "ag-go", text: "›" })));
       p.append(list);
     } else if (evFormOpen !== "novo") p.append(el("p", { class: "agenda-empty", text: "Nada marcado neste dia." }));
-    if (inicio) {
-      const lim7 = addDays(hoje, 7);
-      const hid = new Set(config().hidden || []);
-      const cs = boletos().filter((b) => !b.pago && b.vence && b.vence <= lim7 && (b.aba ? isCustom(b.aba) : !hid.has("contas"))).sort((x, y) => (x.vence < y.vence ? -1 : x.vence > y.vence ? 1 : x.criado - y.criado));
-      p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas a pagar" }), el("span", { class: "mov-sub", text: "Próximos 7 dias" })));
-      if (!cs.length) p.append(el("p", { class: "agenda-empty", text: "Nenhuma conta vencendo nos próximos 7 dias." }));
-      else {
-        const l3 = el("div", { class: "list" }); let last = "";
-        for (const b of cs) {
-          const n = daysUntil(b.vence), lab = n < 0 ? "Vencidas" : diaLabel(b.vence);
-          if (lab !== last) { l3.append(el("div", { class: "day" + (n < 0 ? " late" : ""), text: lab })); last = lab; }
-          l3.append(el("button", { type: "button", class: "ag-row", onclick: () => setTab(b.aba || "contas") },
-            el("span", { class: "ag-dot" + (n < 0 ? " late" : n <= 2 ? " soon" : "") }),
-            el("span", { class: "ag-main" }, el("b", { text: b.nome }), el("span", { text: abaNome(b.aba) + (b.parcelas ? " · " + parcLabel(b) : "") + (n < 0 ? " · venceu " + fmtDue(b.vence) : "") })),
-            el("span", { class: "ag-go", text: "›" })));
-        }
-        p.append(l3);
-      }
-      return;
-    }
+    if (inicio) { contasProximas(p); return; }
     // próximos compromissos
     const prox = ocorrencias(hoje, addDays(hoje, 30)).filter((o) => o.data !== selDay).slice(0, 8);
     if (prox.length) {
@@ -2831,12 +2830,8 @@ window.__startSantos = () => {
     const p = $("panel"); p.replaceChildren();
     if (tab === "inicio") {
       const fx = cotacoesCard(); if (fx) p.append(fx);
-      renderCalendario(p, true);
-      if (!movs().length && !boletos().length && !eventos().length) {
-        p.append(el("div", { class: "empty" },
-          el("p", { text: "Fale com o Santos do seu jeito, ou toque numa frase para testar:" }),
-          chips(["Gastei 45 no mercado", "Recebi 2 mil de salário", "Boleto da luz de 150 vence dia 10", "Coloca arroz e café na lista"])));
-      }
+      const alBox = el("div", { class: "alerts" }); if (alertCards(alBox)) p.append(alBox);
+      contasProximas(p);
     } else if (tab === "movs") {
       const all = movs();
       if (!all.length) { p.append(el("div", { class: "empty" }, el("p", { text: "Seu extrato aparece aqui. Fale um gasto ou uma entrada para começar." }), chips(["Gastei 18 de uber", "Recebi 150 de pix"]))); return; }
