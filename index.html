@@ -1024,9 +1024,9 @@ window.__startSantos = () => {
     body.replaceChildren(el("p", { class: "viewer-msg", text: "Abrindo o boleto…" }));
     v.hidden = false; document.body.style.overflow = "hidden";
     try {
-      const r = await fetch("/_blob/" + b.anexo, { credentials: "include" });
-      if (!r.ok) throw new Error("http " + r.status);
-      const blob = await r.blob();
+      let blob;
+      if (window.santosHost && typeof window.santosHost.baixarAnexo === "function") blob = await window.santosHost.baixarAnexo(b.anexo);
+      else { const r = await fetch("/_blob/" + b.anexo, { credentials: "include" }); if (!r.ok) throw new Error("http " + r.status); blob = await r.blob(); }
       const type = (b.anexoTipo || blob.type || "").toLowerCase();
       if (v.hidden) return;
       if (/^image\//.test(type)) {

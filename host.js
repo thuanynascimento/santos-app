@@ -74,12 +74,31 @@
     isOwner: async () => !!status.dono,
     me: async () => ({ id: sessao ? sessao.user.id : null, name: sessao ? sessao.user.email : "" }),
   };
-  window.claude = { use: async (nome) => (nome === "db" ? db : nome === "user" ? user : null) };
+  /* ---------- PDF e fotos de boletos (Supabase Storage, pasta "anexos") ---------- */
+  const BUCKET = "anexos";
+  const assets = {
+    async upload(blob, opts) {
+      const tipo = (opts && opts.type) || blob.type || "application/octet-stream";
+      const ext = /pdf/i.test(tipo) ? ".pdf" : /png/i.test(tipo) ? ".png" : /jpe?g/i.test(tipo) ? ".jpg" : /heic/i.test(tipo) ? ".heic" : /webp/i.test(tipo) ? ".webp" : "";
+      const nome = sessao.user.id + "/" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10) + ext;
+      const { error } = await sb.storage.from(BUCKET).upload(nome, blob, { contentType: tipo, upsert: false });
+      if (error) throw { code: /size|large/i.test(error.message) ? "too_large" : /mime|type/i.test(error.message) ? "unsupported_type" : "upstream_error", message: error.message };
+      return { id: nome, url: "", sizeBytes: blob.size, contentType: tipo };
+    },
+    async delete(id) { await sb.storage.from(BUCKET).remove([id]); return { deleted: true }; },
+    async list() { return { assets: [], usage: {} }; },
+  };
+  window.claude = { use: async (nome) => (nome === "db" ? db : nome === "user" ? user : nome === "assets" ? assets : null) };
 
   /* ---------- painel "Conta" e "Acessos" dentro de + Abas ---------- */
   let acessosCache = null;
   async function carregarAcessos() { const { data } = await sb.from("acessos").select("email,criado").order("criado", { ascending: true }); acessosCache = data || []; }
   window.santosHost = {
+    async baixarAnexo(id) {
+      const { data, error } = await sb.storage.from(BUCKET).download(id);
+      if (error || !data) throw new Error(error ? error.message : "sem arquivo");
+      return data;
+    },
     painel(p, u) {
       const conta = h("div", { class: "share-box" }, h("div", { class: "share-top" }, h("b", { text: "Sua conta" })),
         h("p", { class: "mov-sub", text: "Entrou como " + (sessao ? sessao.user.email : "") + (status.dono ? " (dona do app)" : "") }),
