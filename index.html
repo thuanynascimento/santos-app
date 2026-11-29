@@ -2950,7 +2950,14 @@ window.__startSantos = () => {
         } }));
         dados.append(el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { importObj = null; renderPanel(); } }));
       } else if (importOpen) {
-        dados.append(el("p", { class: "mov-sub", text: "Cole aqui o texto que você copiou em Exportar dados:" }),
+        const lerArq = el("input", { type: "file", id: "impArq", accept: ".txt,.json,text/plain,application/json", style: "display:none", onchange: async (e) => {
+          const fl = e.currentTarget.files && e.currentTarget.files[0]; if (!fl) return;
+          let obj = null; try { obj = JSON.parse((await fl.text()).trim()); } catch {}
+          if (!obj || obj.app !== "santos" || !obj.docs) { showTip("Esse arquivo não parece uma cópia do Santos."); return; }
+          importObj = obj; importOpen = false; renderPanel();
+        } });
+        dados.append(lerArq, el("button", { type: "button", class: "btn", text: "Escolher arquivo da cópia", onclick: () => lerArq.click() }),
+          el("p", { class: "mov-sub", text: "Ou cole aqui o texto que você copiou em Exportar dados:" }),
           el("textarea", { id: "impTxt", rows: "5", style: "width:100%;font-size:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px;color:var(--fg)" }),
           el("div", { class: "share-row" },
             el("button", { type: "button", class: "btn", text: "Ver o que tem na cópia", onclick: () => {
