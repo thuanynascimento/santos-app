@@ -517,6 +517,8 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
 .wal-est .label { font-size: 10.5px; }
 .wal-est-sub { font-size: 11.5px; font-weight: 600; }
 @media (max-width: 759px) { #tab-organizar .lbl { font-size: 9.5px; letter-spacing: -.02em; overflow-wrap: normal; } }
+.shop-add .cart-x { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); display: grid; place-items: center; padding: 0; }
+.shop-add .cart-x svg { width: 18px; height: 18px; }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -2481,8 +2483,9 @@ window.__startSantos = () => {
         el("div", { class: "balance-note", text: cw ? "Desde " + fmt(cw.valor) + " em " + new Date(cw.criado).toLocaleDateString("pt-BR") + ", com as entradas e gastos desta aba." : "Diga quanto tem agora, ou toque em Ajustar." })));
     if (cartEdit === (ABA || "casa")) {
       wal.append(el("form", { class: "shop-add", onsubmit: async (e) => { e.preventDefault(); const vv = findValue(norm($("cartInput").value).replace(/^r\$\s*/, "")); if (!vv) { $("cartInput").focus(); return; } await setCarteira(vv.v, ABA); cartEdit = null; renderPanel(); showToast("Carteira " + (ABA ? "da aba " + abaNome(ABA) : "da casa") + " ajustada para " + fmt(vv.v) + "."); } },
-        el("input", { id: "cartInput", type: "text", inputmode: "decimal", placeholder: "Quanto tem agora?", "aria-label": "Valor na carteira" }),
-        el("button", { type: "submit", text: "Salvar" })));
+        el("input", { id: "cartInput", type: "text", inputmode: "decimal", placeholder: "Valor atual", "aria-label": "Valor na carteira", onkeydown: (e) => { if (e.key === "Escape") { cartEdit = null; renderPanel(); } } }),
+        el("button", { type: "submit", text: "Salvar" }),
+        el("button", { type: "button", class: "cart-x", "aria-label": "Fechar sem ajustar", title: "Fechar", onclick: () => { cartEdit = null; renderPanel(); } }, svgX())));
     }
     wal.append(el("div", { class: "wal-foot" },
       cartEdit === (ABA || "casa") ? el("span") : el("button", { type: "button", class: "link-btn", text: "Ajustar valor da carteira", onclick: () => { cartEdit = ABA || "casa"; renderPanel(); setTimeout(() => { try { $("cartInput").focus(); } catch {} }, 30); } }),
