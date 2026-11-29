@@ -510,6 +510,13 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
 .fx-txt b { font-size: 19px; font-weight: 700; color: var(--accent); line-height: 1.15; white-space: nowrap; }
 .fx-pct { font-size: 12px; font-weight: 600; }
 .fx-sub { font-size: 11.5px; color: var(--muted); }
+.wal-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; position: relative; z-index: 1; }
+.wal-foot .link-btn { padding-left: 0; }
+.wal-est { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; background: var(--surface-2); border: 1px solid rgba(238, 138, 60, .45); border-radius: 12px; padding: 8px 11px; min-width: 0; }
+.wal-est b { font-size: 17px; font-weight: 700; color: var(--accent); line-height: 1.2; }
+.wal-est .label { font-size: 10.5px; }
+.wal-est-sub { font-size: 11.5px; font-weight: 600; }
+@media (max-width: 759px) { #tab-organizar .lbl { font-size: 9.5px; letter-spacing: -.02em; overflow-wrap: normal; } }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -754,7 +761,7 @@ window.__startSantos = () => {
     const ja = customTabs().find((x) => x.codigo === code);
     if (ja) { setTab(ja.id); return { ok: true, msg: "Você já está na aba " + ja.nome + "." }; }
     const meta = await lerUmaVez("abas/" + code + "/docs", "meta");
-    if (!meta) return { ok: false, msg: "Não achei nenhuma aba com esse código. Se for o código da lista de mercado, use: Mercado → Tenho um código." };
+    if (!meta) return { ok: false, msg: "Não achei nenhuma aba com esse código. Se for o código da lista de mercado, use: Configurações → Lista de mercado → Tenho um código." };
     const nid = "s-" + code;
     await salvarAbas([...customTabs(), { id: nid, nome: meta.nome, tipo: meta.tipo || "financeiro", codigo: code }]);
     conectarAbas(); setTab(nid); renderPanel();
@@ -2006,7 +2013,7 @@ window.__startSantos = () => {
     applyScreen(); renderTabs(); renderChat(); renderPanel();
     if (changed) try { window.scrollTo(0, 0); } catch {}
   }
-  function screenTitle() { if (tab === "organizar") return "Organizar abas"; const v = visibleTabs().find(([id]) => id === tab); return v ? v[1] : ""; }
+  function screenTitle() { if (tab === "organizar") return "Configurações"; const v = visibleTabs().find(([id]) => id === tab); return v ? v[1] : ""; }
   function applyScreen() {
     const home = tab === "inicio";
     $("homeTop").hidden = !home; $("wallet").hidden = true; $("tabs").hidden = true; $("agendaBox").hidden = true; $("alertBox").hidden = true;
@@ -2136,7 +2143,7 @@ window.__startSantos = () => {
       const codeEl = el("span", { class: "share-code num", text: a.codigo });
       box.append(el("div", { class: "share-row" }, el("span", { class: "mov-sub", text: "Código:" }), codeEl,
         el("button", { type: "button", class: "copy-mini", text: "Copiar", onclick: (e) => { const b = e.currentTarget; const ok = () => { b.textContent = "Copiado"; setTimeout(() => { b.textContent = "Copiar"; }, 1600); }; const sel = () => { const r = document.createRange(); r.selectNodeContents(codeEl); const s2 = window.getSelection(); s2.removeAllRanges(); s2.addRange(r); b.textContent = "Selecionado"; }; try { navigator.clipboard.writeText(a.codigo).then(ok, sel); } catch { sel(); } } })));
-      box.append(el("p", { class: "mov-sub", text: "Quem tem este código vê e mexe nesta aba. Para entrar: Santos → + Abas → Entrar numa aba compartilhada." }));
+      box.append(el("p", { class: "mov-sub", text: "Quem tem este código vê e mexe nesta aba. Para entrar: Santos → Configurações → Entrar numa aba compartilhada." }));
       if (shareConfirm === a.id) box.append(el("div", { class: "confirm" }, el("p", { text: "Parar de compartilhar? Você fica com uma cópia desta aba só para você. Quem tem o código continua com a dele." }),
         el("button", { type: "button", class: "danger", text: "Parar", onclick: async () => { shareConfirm = false; await pararAba(a.id); showToast("Pronto: a aba " + a.nome + " agora é só sua."); } }),
         el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { shareConfirm = false; renderPanel(); } })));
@@ -2155,18 +2162,19 @@ window.__startSantos = () => {
     }
     const code = codigoLista();
     if (code) {
-      box.append(el("div", { class: "share-top" }, icon("M16 11a4 4 0 1 0-8 0M4 20a8 8 0 0 1 16 0M18 8a3 3 0 1 1 0 6M6 8a3 3 0 1 0 0 6"), el("b", { text: "Lista compartilhada" })));
+      box.append(el("div", { class: "share-top" }, icon("M16 11a4 4 0 1 0-8 0M4 20a8 8 0 0 1 16 0M18 8a3 3 0 1 1 0 6M6 8a3 3 0 1 0 0 6"), el("b", { text: "Lista de mercado · compartilhada" })));
       const codeEl = el("span", { class: "share-code num", text: code });
       box.append(el("div", { class: "share-row" }, el("span", { class: "mov-sub", text: "Código:" }), codeEl,
         el("button", { type: "button", class: "copy-mini", text: "Copiar", onclick: (e) => { const b = e.currentTarget; const ok = () => { b.textContent = "Copiado"; setTimeout(() => { b.textContent = "Copiar"; }, 1600); }; const sel = () => { const r = document.createRange(); r.selectNodeContents(codeEl); const s2 = window.getSelection(); s2.removeAllRanges(); s2.addRange(r); b.textContent = "Selecionado"; }; try { navigator.clipboard.writeText(code).then(ok, sel); } catch { sel(); } } })));
-      box.append(el("p", { class: "mov-sub", text: "Só quem digitar este código vê e mexe nesta lista. Para entrar: Santos → Mercado → Tenho um código." }));
+      box.append(el("p", { class: "mov-sub", text: "Só quem digitar este código vê e mexe nesta lista. Para entrar: Santos → Configurações → Lista de mercado → Tenho um código." }));
       if (shareConfirm) box.append(el("div", { class: "confirm" }, el("p", { text: "Parar de compartilhar? Você fica com uma cópia da lista só para você. Quem tem o código continua com a lista dele." }),
         el("button", { type: "button", class: "danger", text: "Parar", onclick: async () => { shareConfirm = false; await pararCompartilhar(); showToast("Pronto: a lista agora é só sua."); } }),
         el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { shareConfirm = false; renderPanel(); } })));
       else box.append(el("button", { type: "button", class: "link-btn", style: "align-self:flex-start", text: "Parar de compartilhar", onclick: () => { shareConfirm = true; renderPanel(); } }));
       return box;
     }
-    box.append(el("p", { class: "mov-sub", text: "Só você vê esta lista." }));
+    box.append(el("div", { class: "share-top" }, icon("M16 11a4 4 0 1 0-8 0M4 20a8 8 0 0 1 16 0M18 8a3 3 0 1 1 0 6M6 8a3 3 0 1 0 0 6"), el("b", { text: "Lista de mercado" })));
+    box.append(el("p", { class: "mov-sub", text: "Só você vê esta lista. Compartilhe para outra pessoa ver e mexer junto, ou entre com o código que alguém te passou." }));
     if (shareEntrar) {
       box.append(el("form", { class: "shop-add", onsubmit: async (e) => {
         e.preventDefault();
@@ -2338,7 +2346,7 @@ window.__startSantos = () => {
     contas: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3",
     mercado: "M3 4h2l2.4 11h10.2L20 7H7M9.5 20h.01M17.5 20h.01",
     aba: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
-    organizar: "M12 5v14M5 12h14",
+    organizar: "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
   };
   function icon(d) { const sv = document.createElementNS("http://www.w3.org/2000/svg", "svg"); sv.setAttribute("viewBox", "0 0 24 24"); sv.setAttribute("fill", "none"); sv.setAttribute("stroke", "currentColor"); sv.setAttribute("stroke-width", "1.9"); sv.setAttribute("stroke-linecap", "round"); sv.setAttribute("stroke-linejoin", "round"); sv.setAttribute("aria-hidden", "true"); const pth = document.createElementNS("http://www.w3.org/2000/svg", "path"); pth.setAttribute("d", d); sv.append(pth); return sv; }
   function badgeFor(id) {
@@ -2368,7 +2376,7 @@ window.__startSantos = () => {
       if (id === "inicio") continue;
       side.append(item(id, nome, ICONS[id] || (isCustom(id) ? TIPOS[tipoOf(id)].ic : ICONS.contas)));
     }
-    side.append(item("organizar", "Abas", ICONS.organizar));
+    side.append(item("organizar", "Configurações", ICONS.organizar));
   }
   function renderTabs() {
     renderSide();
@@ -2380,7 +2388,7 @@ window.__startSantos = () => {
       const warn = (id === "contas" || isCustom(id)) && boletos().some((b) => !b.pago && b.vence && daysUntil(b.vence) < 0 && (b.aba || "contas") === id);
       nav.append(el("button", { type: "button", class: "tile" + (warn ? " warn" : ""), id: "tab-" + id, onclick: () => setTab(id) }, el("b", { text: nome }), el("span", { class: "num", text: tileSub(id) })));
     }
-    nav.append(el("button", { type: "button", class: "tile add", id: "tab-organizar", onclick: () => setTab("organizar") }, el("b", { text: "+ Abas" }), el("span", { text: "Criar, esconder ou excluir" })));
+    nav.append(el("button", { type: "button", class: "tile add", id: "tab-organizar", onclick: () => setTab("organizar") }, el("b", { text: "Configurações" }), el("span", { text: "Abas, compartilhar e conta" })));
   }
   function monthNav(onChange) {
     const cur = ymNow();
@@ -2476,7 +2484,10 @@ window.__startSantos = () => {
       wal.append(el("form", { class: "shop-add", onsubmit: async (e) => { e.preventDefault(); const vv = findValue(norm($("cartInput").value).replace(/^r\$\s*/, "")); if (!vv) { $("cartInput").focus(); return; } await setCarteira(vv.v, ABA); cartEdit = null; renderPanel(); showToast("Carteira " + (ABA ? "da aba " + abaNome(ABA) : "da casa") + " ajustada para " + fmt(vv.v) + "."); } },
         el("input", { id: "cartInput", type: "text", inputmode: "decimal", placeholder: "Quanto tem agora?", "aria-label": "Valor na carteira" }),
         el("button", { type: "submit", text: "Salvar" })));
-    } else wal.append(el("button", { type: "button", class: "link-btn", style: "align-self:flex-start", text: "Ajustar valor da carteira", onclick: () => { cartEdit = ABA || "casa"; renderPanel(); setTimeout(() => { try { $("cartInput").focus(); } catch {} }, 30); } }));
+    }
+    wal.append(el("div", { class: "wal-foot" },
+      cartEdit === (ABA || "casa") ? el("span") : el("button", { type: "button", class: "link-btn", text: "Ajustar valor da carteira", onclick: () => { cartEdit = ABA || "casa"; renderPanel(); setTimeout(() => { try { $("cartInput").focus(); } catch {} }, 30); } }),
+      el("div", { class: "wal-est", hidden: true })));
     p.append(wal);
     const [a0, b0] = monthRange(selMonth);
     const ms = movs().filter((m) => (m.aba || null) === ABA && m.em >= a0 && m.em < b0);
@@ -2548,12 +2559,17 @@ window.__startSantos = () => {
       if (mesLista.length) p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas de " + ymLabel(ymLista) })));
       if (mesLista.length) {
         const estTot = total + totPago;
-        p.append(el("div", { class: "estimate" },
-          el("div", { class: "est-main" }, el("span", { text: "Total estimado de " + ymLabel(ymLista) }), el("b", { class: "num", text: fmt(estTot) })),
-          el("div", { class: "est-row" }, el("span", { text: "Já pago" }), el("b", { class: "num in", text: fmt(totPago) })),
-          el("div", { class: "est-row" }, el("span", { text: "Falta pagar" }), el("b", { class: "num out", text: fmt(total) })),
-          (() => { const curtas = open.filter((b) => b.repete === "semanal" || b.repete === "diaria"); return curtas.length ? el("p", { class: "est-note", text: joinPt(curtas.map((b) => b.nome)) + (curtas.length === 1 ? " é paga" : " são pagas") + " por semana ou por dia: o total conta só um pagamento de cada." }) : null; })(),
-          semValor ? el("p", { class: "est-note", text: semValor + (semValor === 1 ? " conta ainda está" : " contas ainda estão") + " sem valor e não " + (semValor === 1 ? "entra" : "entram") + " no total. Toque no lápis para colocar o valor." }) : null));
+        const slot = p.querySelector(".wal-est");
+        if (slot) {
+          slot.hidden = false;
+          slot.append(el("span", { class: "label", text: "Estimado " + ymLabel(ymLista).split(" ")[0] }),
+            el("b", { class: "num", text: fmt(estTot) }),
+            el("span", { class: "wal-est-sub num" }, el("span", { class: "in", text: "pago " + fmt(totPago) })),
+            el("span", { class: "wal-est-sub num" }, el("span", { class: "out", text: "falta " + fmt(total) })));
+        }
+        const curtas = open.filter((b) => b.repete === "semanal" || b.repete === "diaria");
+        if (curtas.length) p.append(el("p", { class: "est-note", text: joinPt(curtas.map((b) => b.nome)) + (curtas.length === 1 ? " é paga" : " são pagas") + " por semana ou por dia: o estimado conta só um pagamento de cada." }));
+        if (semValor) p.append(el("p", { class: "est-note", text: semValor + (semValor === 1 ? " conta ainda está" : " contas ainda estão") + " sem valor e não " + (semValor === 1 ? "entra" : "entram") + " no estimado. Toque no lápis para colocar o valor." }));
       }
       if (bolFormOpen) {
         const f = el("form", { class: "bform", onsubmit: async (e) => {
@@ -2857,6 +2873,8 @@ window.__startSantos = () => {
         p.append(box);
       }
     } else if (tab === "organizar") {
+      p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Compartilhar" })));
+      if (!new Set(config().hidden || []).has("mercado")) p.append(painelCompartilhar());
       if (dbRef && col) {
         const ent = el("div", { class: "share-box" }, el("div", { class: "share-top" }, icon("M16 11a4 4 0 1 0-8 0M4 20a8 8 0 0 1 16 0M18 8a3 3 0 1 1 0 6M6 8a3 3 0 1 0 0 6"), el("b", { text: "Entrar numa aba compartilhada" })),
           el("form", { class: "shop-add", onsubmit: async (e) => { e.preventDefault(); const r = await entrarAba($("abaCode").value); showToast(r.msg); if (!r.ok) $("abaCode").focus(); } },
@@ -2864,6 +2882,7 @@ window.__startSantos = () => {
             el("button", { type: "submit", text: "Entrar" })));
         p.append(ent);
       }
+      p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Abas" })));
       const nova = el("div", { class: "newtab" });
       nova.append(el("p", { class: "edit-title", text: "Criar aba nova" }));
       const tiposBox = el("div", { class: "tipos", role: "radiogroup", "aria-label": "Tipo da aba" });
@@ -2906,7 +2925,7 @@ window.__startSantos = () => {
       if (exportTxt) {
         const ta = el("textarea", { id: "expTxt", readonly: true, rows: "5", style: "width:100%;font-size:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px;color:var(--fg);font-family:ui-monospace,Menlo,monospace" });
         ta.value = exportTxt;
-        dados.append(el("p", { class: "mov-sub", text: "Copie este texto e cole no Santos novo, em + Abas → Importar dados." }), ta,
+        dados.append(el("p", { class: "mov-sub", text: "Copie este texto e cole no Santos novo, em Configurações → Importar dados." }), ta,
           el("div", { class: "share-row" },
             el("button", { type: "button", class: "btn", text: "Copiar", onclick: (e) => { const b = e.currentTarget; const sel = () => { ta.focus(); ta.select(); b.textContent = "Selecionado: toque em Copiar"; }; try { navigator.clipboard.writeText(exportTxt).then(() => { b.textContent = "Copiado!"; }, sel); } catch { sel(); } } }),
             el("button", { type: "button", class: "btn ghost", text: "Fechar", onclick: () => { exportTxt = null; renderPanel(); } })));
@@ -2992,8 +3011,7 @@ window.__startSantos = () => {
         el("input", { id: "shopInput", type: "text", placeholder: "Adicionar item", "aria-label": "Adicionar item à lista", enterkeyhint: "done" }),
         el("button", { type: "submit", text: "Adicionar" }));
       p.append(form);
-      p.append(painelCompartilhar());
-      if (!list.length) { p.append(el("div", { class: "empty" }, el("p", { text: "Sua lista de mercado está vazia. Fale os itens de uma vez:" }), chips(["Coloca arroz, feijão e café na lista", "Acabou o leite"]))); excluirEstaAba(p, "mercado"); return; }
+      if (!list.length) return;
       const box = el("div", { class: "list" });
       for (const it of list) {
         box.append(el("div", { class: "item" + (it.feito ? " done" : "") },
@@ -3007,7 +3025,6 @@ window.__startSantos = () => {
       p.append(el("div", { class: "section-head" },
         el("span", { class: "mov-sub", text: pend + (pend === 1 ? " item falta" : " itens faltam") + (done ? " · " + done + " no carrinho" : "") }),
         done ? el("button", { type: "button", class: "link-btn", text: "Tirar os comprados", onclick: () => handle("limpa a lista") }) : null));
-      excluirEstaAba(p, "mercado");
     }
   }
 
