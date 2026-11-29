@@ -2728,7 +2728,7 @@ window.__startSantos = () => {
     if (!d) return { text: "Não consegui ver a cotação do dólar agora. Confira a internet e tente de novo." };
     const var_ = d.pct == null || isNaN(d.pct) || d.pct === 0 ? "" : (d.pct > 0 ? ", subiu " : ", caiu ") + Math.abs(d.pct).toFixed(2).replace(".", ",") + "% hoje";
     const reais = Math.floor(d.v), cent = Math.round((d.v - reais) * 100);
-    return { text: "O dólar está em " + fmtDolar(d.v) + var_ + " (" + dolarQuando(d) + ").", spoken: "O dólar está em " + reais + " reais e " + cent + " centavos" + var_ + ".", tab: "inicio" };
+    return { text: "O dólar está em " + fmtDolar(d.v) + var_ + " (" + dolarQuando(d).replace(/^hoje, /, "atualizado às ") + ").", spoken: "O dólar está em " + reais + " reais e " + cent + " centavos" + var_ + ".", tab: "inicio" };
   }
 
   function renderPanel() {
