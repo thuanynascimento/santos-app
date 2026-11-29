@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a1820">
+<meta name="theme-color" content="#0f2a31">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Santos">
@@ -15,18 +15,18 @@
 body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 img { max-width: 100%; }
 [hidden] { display: none !important; }
-.login { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px max(16px, env(safe-area-inset-left, 0px)); background: radial-gradient(900px 600px at 0% 0%, #123341 0%, rgba(18,51,65,0) 60%), #0a1820; color: #e9f2f5; font-family: Inter, system-ui, sans-serif; overflow-y: auto; }
-.lg-card { width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: center; gap: 10px; background: rgba(150,205,225,.06); background-image: linear-gradient(160deg, rgba(255,255,255,.075), rgba(255,255,255,0) 60%); border: 1px solid rgba(150,205,225,.14); border-radius: 22px; padding: 26px 20px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+.login { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px max(16px, env(safe-area-inset-left, 0px)); background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%); color: #e9f2f5; font-family: Inter, system-ui, sans-serif; overflow-y: auto; }
+.lg-card { width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: center; gap: 10px; background: rgba(52,92,108,.34); background-image: linear-gradient(160deg, rgba(255,255,255,.075), rgba(255,255,255,0) 60%); border: 1px solid rgba(130,170,185,.24); border-radius: 22px; padding: 26px 20px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
 .lg-logo { width: 110px; }
-.lg-card h1 { margin: 6px 0 0; font-family: Sora, Inter, sans-serif; color: #f28a3c; font-size: 26px; }
-.lg-sub { margin: 0 0 6px; color: #8ea9b5; letter-spacing: .12em; text-transform: uppercase; font-size: 11px; }
+.lg-card h1 { margin: 6px 0 0; font-family: Inter, system-ui, sans-serif; color: #ee8a3c; font-size: 26px; }
+.lg-sub { margin: 0 0 6px; color: #a3bcc5; letter-spacing: .12em; text-transform: uppercase; font-size: 11px; }
 .lg-form { width: 100%; display: flex; flex-direction: column; gap: 10px; }
 .lg-form input { font: inherit; font-size: 16px; color: #e9f2f5; background: rgba(150,205,225,.09); border: 1px solid rgba(150,205,225,.18); border-radius: 12px; padding: 12px 14px; }
-.lg-form input:focus { outline: 2px solid #f28a3c; outline-offset: 1px; }
-.lg-btn { width: 100%; border: 0; background: #f28a3c; color: #1e0f04; font: inherit; font-weight: 700; font-size: 15px; border-radius: 12px; padding: 13px; cursor: pointer; }
+.lg-form input:focus { outline: 2px solid #ee8a3c; outline-offset: 1px; }
+.lg-btn { width: 100%; border: 0; background: #ee8a3c; color: #1e0f04; font: inherit; font-weight: 700; font-size: 15px; border-radius: 12px; padding: 13px; cursor: pointer; }
 .lg-btn:disabled { opacity: .6; }
 .lg-links { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.lg-links .link-btn { border: 0; background: none; color: #f28a3c; font: inherit; font-weight: 600; padding: 6px; cursor: pointer; }
+.lg-links .link-btn { border: 0; background: none; color: #ee8a3c; font: inherit; font-weight: 600; padding: 6px; cursor: pointer; }
 .lg-msg { margin: 0; text-align: center; color: #e9f2f5; background: rgba(242,138,60,.12); border: 1px solid rgba(242,138,60,.35); border-radius: 12px; padding: 10px 12px; }
 .lg-msg.erro { background: rgba(242,101,91,.12); border-color: rgba(242,101,91,.45); }
 </style>
@@ -470,6 +470,38 @@ button { cursor: pointer; }
 .viewer-page { background: #fff; border-radius: 6px; max-width: 100%; height: auto; }
 .viewer-img { max-width: 100%; height: auto; border-radius: 8px; }
 .viewer-msg { color: var(--muted); text-align: center; margin: 24px 0; }
+
+/* ---------- Tema Wise Sistemas (padrão da marca: azul-petróleo + laranja) ---------- */
+:root {
+  --bg: #10262e;
+  --bg-2: #163039;
+  --surface: rgba(52, 92, 108, .34);
+  --surface-2: rgba(70, 112, 128, .30);
+  --line: rgba(130, 170, 185, .24);
+  --fg: #eef4f6;
+  --muted: #a3bcc5;
+  --accent: #ee8a3c;
+  --accent-soft: rgba(238, 138, 60, .16);
+  --font-display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%); background-attachment: fixed; }
+.side { background: #0f2a31; border-right-color: rgba(130, 170, 185, .16); }
+.side-item { color: #dfe9ec; }
+.side-item svg { color: var(--muted); }
+.side-item[aria-current="page"] { color: var(--accent); background: rgba(238, 138, 60, .20); }
+.side-item[aria-current="page"] svg { color: var(--accent); }
+.side-item[aria-current="page"]::before { top: 0; bottom: 0; width: 4px; border-radius: 0; }
+.side-brand span { color: var(--accent) !important; }
+.screen-top h1 { display: flex; align-items: center; gap: 10px; color: var(--accent); }
+.screen-top h1::before { content: ""; width: 4px; align-self: stretch; min-height: 22px; border-radius: 2px; background: var(--accent); flex: none; }
+.composer { background: linear-gradient(to top, #0c1b21 70%, rgba(12,27,33,0)); }
+.brand-name { color: var(--accent); }
+@media (min-width: 760px) {
+  .side { padding-left: 0; padding-right: 0; }
+  .side-brand { margin: 0 12px 6px; }
+  .side-sec { padding-left: 22px; }
+  .side-item { border-radius: 0; padding: 11px 20px; }
+}
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
