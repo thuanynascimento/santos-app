@@ -19,7 +19,7 @@
   }
   function mostrar(...nodes) {
     tela.hidden = false;
-    const card = h("div", { class: "lg-card" }, h("img", { src: "logo-wise.png", alt: "Wise Sistemas", class: "lg-logo" }), h("h1", { text: "Santos" }), h("p", { class: "lg-sub", text: "Seu assistente" }), ...nodes);
+    const card = h("div", { class: "lg-card" }, h("img", { src: "logo-wise.png", alt: "Wise Sistemas", class: "lg-logo" }), h("h1", { text: "Santos" }), h("p", { class: "lg-sub", text: "Meu assistente" }), ...nodes);
     tela.replaceChildren(card);
   }
   const msg = (t, erro) => h("p", { class: "lg-msg" + (erro ? " erro" : ""), text: t });
