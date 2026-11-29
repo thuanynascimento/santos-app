@@ -502,13 +502,14 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
   .side-sec { padding-left: 22px; }
   .side-item { border-radius: 0; padding: 11px 20px; }
 }
-.fx { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 11px 14px; color: var(--fg); }
-.fx-ico { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 11.5px; }
-.fx-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.fx-sub { font-size: 12px; color: var(--muted); }
-.fx-val { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
-.fx-val b { font-size: 20px; font-weight: 700; color: var(--accent); line-height: 1.15; }
+.fx { display: flex; flex-direction: column; gap: 8px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 10px; color: var(--fg); }
+.fx-moedas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fx-moeda { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fx-ico { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 12px; }
+.fx-txt { display: flex; flex-direction: column; min-width: 0; }
+.fx-txt b { font-size: 19px; font-weight: 700; color: var(--accent); line-height: 1.15; white-space: nowrap; }
 .fx-pct { font-size: 12px; font-weight: 600; }
+.fx-sub { font-size: 11.5px; color: var(--muted); }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -1911,30 +1912,6 @@ window.__startSantos = () => {
   }
 
   let busy = false;
-  // "gastei 50 dólares" -> converte para reais pela cotação do dia antes de entender a frase
-  const RE_USD_A = /(?:us\$|u\$|usd)\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?(\s*mil)?/gi;
-  const RE_USD_B = /(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?(\s*mil)?\s*(?:d[oó]lar(?:es)?|usd|doletas?)(?![a-z])/gi;
-  function acharDolares(txt) {
-    const achados = [];
-    for (const re of [RE_USD_A, RE_USD_B]) { re.lastIndex = 0; let m; while ((m = re.exec(txt))) { let v = parseFloat(m[1].replace(/\./g, "") + (m[2] ? "." + (m[2].length === 1 ? m[2] + "0" : m[2]) : "")); if (m[3]) v *= 1000; if (v > 0) achados.push({ v, ini: m.index, fim: m.index + m[0].length }); } }
-    return achados.sort((a, b) => a.ini - b.ini).filter((a, i, arr) => !i || a.ini >= arr[i - 1].fim);
-  }
-  async function converterDolares(raw) {
-    let txt = raw, achados = acharDolares(txt);
-    if (!achados.length) { const n = wordsToDigits(norm(raw)); if (/\b(dolar|dolares|usd|doleta|doletas)\b|us\$/.test(n)) { txt = n; achados = acharDolares(txt); } }
-    if (!achados.length) return null;
-    const d = await buscarDolar();
-    if (!d) return { erro: "Não consegui ver a cotação do dólar agora para converter. Tente de novo daqui a pouco ou fale o valor em reais." };
-    let out = "", pos = 0; const contas = [];
-    for (const a of achados) {
-      const brl = Math.round(a.v * d.v * 100) / 100;
-      out += txt.slice(pos, a.ini) + "R$ " + brl.toFixed(2).replace(".", ","); pos = a.fim;
-      contas.push("US$ " + a.v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " × R$ " + d.v.toFixed(4).replace(".", ",") + " = " + BRL.format(brl));
-    }
-    out += txt.slice(pos);
-    return { texto: out, nota: "Convertido pela cotação do dólar (" + dolarQuando(d) + "): " + contas.join("; ") + "." };
-  }
-
   async function handle(raw) {
     raw = (raw || "").trim();
     if (!raw || busy) return;
@@ -1944,9 +1921,10 @@ window.__startSantos = () => {
     try {
       const meSeq = chatSeq;
       let r;
-      if (ehPerguntaDolar(raw)) r = await respostaDolar();
+      const pc = perguntaCotacao(raw);
+      if (pc) r = await respostaCotacao(pc);
       else {
-        const conv = await converterDolares(raw);
+        const conv = await converterMoedas(raw);
         if (conv && conv.erro) r = { text: conv.erro };
         else if (conv) { r = await understand(conv.texto); r.spoken = r.spoken || r.text; r.text = (r.text || "") + "\n" + conv.nota; }
         else r = await understand(raw);
@@ -2714,52 +2692,114 @@ window.__startSantos = () => {
       p.append(el("p", { class: "mov-sub", text: "Toque no lápis para editar ou marcar como paga, e no × para excluir." }));
   }
 
-  /* ---------- cotação do dólar ---------- */
-  let dolar = null, dolarBusca = null;
-  const DOLAR_TTL = 10 * 60000;
-  function buscarDolar(forcar) {
-    if (!forcar && dolar && Date.now() - dolar.t < DOLAR_TTL) return Promise.resolve(dolar);
-    if (!forcar && !dolar) { try { const c = JSON.parse(localStorage.getItem("santos-dolar") || "null"); if (c && c.v) { dolar = c; if (Date.now() - c.t < DOLAR_TTL) return Promise.resolve(c); } } catch {} }
-    if (dolarBusca) return dolarBusca;
-    dolarBusca = (async () => {
-      let d = null;
-      try { const r = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL"); if (r.ok) { const j = (await r.json()).USDBRL; if (j && +j.bid > 0) d = { v: +j.bid, pct: +j.pctChange, quando: +j.timestamp * 1000, diario: false }; } } catch {}
-      if (!d) { try { const r = await fetch("https://open.er-api.com/v6/latest/USD"); if (r.ok) { const j = await r.json(); if (j.rates && +j.rates.BRL > 0) d = { v: +j.rates.BRL, pct: null, quando: j.time_last_update_unix * 1000, diario: true }; } } catch {} }
-      if (d) { d.t = Date.now(); dolar = d; try { localStorage.setItem("santos-dolar", JSON.stringify(d)); } catch {} }
-      dolarBusca = null;
-      return dolar;
+  /* ---------- cotações: dólar e euro ---------- */
+  const MOEDAS = {
+    USD: { nome: "dólar", sigla: "US$", re: /\b(dolar|dolares|doleta|doletas|usd)\b|us\$/ },
+    EUR: { nome: "euro", sigla: "€", re: /\b(euro|euros|eur)\b|€/ },
+  };
+  let cot = null, cotBusca = null;
+  const COT_TTL = 10 * 60000;
+  const cotOk = (c) => !!(c && c.USD && c.EUR && c.USD.v > 0 && c.EUR.v > 0);
+  function buscarCotacoes(forcar) {
+    if (!forcar && cotOk(cot) && Date.now() - cot.t < COT_TTL) return Promise.resolve(cot);
+    if (!forcar && !cot) { try { const c = JSON.parse(localStorage.getItem("santos-cotacoes") || "null"); if (cotOk(c)) { cot = c; if (Date.now() - c.t < COT_TTL) return Promise.resolve(c); } } catch {} }
+    if (cotBusca) return cotBusca;
+    cotBusca = (async () => {
+      let c = null;
+      try {
+        const r = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL");
+        if (r.ok) { const j = await r.json(); const m = (x) => x && +x.bid > 0 ? { v: +x.bid, pct: +x.pctChange, quando: +x.timestamp * 1000, diario: false } : null; const u = m(j.USDBRL), e = m(j.EURBRL); if (u && e) c = { USD: u, EUR: e }; }
+      } catch {}
+      if (!c) {
+        try {
+          const r = await fetch("https://open.er-api.com/v6/latest/USD");
+          if (r.ok) { const j = await r.json(); const brl = +(j.rates && j.rates.BRL), eur = +(j.rates && j.rates.EUR), q = j.time_last_update_unix * 1000; if (brl > 0 && eur > 0) c = { USD: { v: brl, pct: null, quando: q, diario: true }, EUR: { v: brl / eur, pct: null, quando: q, diario: true } }; }
+        } catch {}
+      }
+      if (c) { c.t = Date.now(); cot = c; try { localStorage.setItem("santos-cotacoes", JSON.stringify(c)); } catch {} }
+      cotBusca = null;
+      return cotOk(cot) ? cot : null;
     })();
-    return dolarBusca;
+    return cotBusca;
   }
-  const fmtDolar = (v) => "R$ " + v.toFixed(2).replace(".", ",");
-  function dolarQuando(d) {
+  const fmtCot = (v) => "R$ " + v.toFixed(2).replace(".", ",");
+  function cotQuando(d) {
     const q = new Date(d.quando); if (isNaN(q)) return "";
-    const hoje = q.toDateString() === new Date().toDateString();
-    if (d.diario) return "cotação de " + pad2(q.getDate()) + "/" + pad2(q.getMonth() + 1);
-    return hoje ? "hoje, " + pad2(q.getHours()) + ":" + pad2(q.getMinutes()) : "último valor: " + pad2(q.getDate()) + "/" + pad2(q.getMonth() + 1) + " às " + pad2(q.getHours()) + ":" + pad2(q.getMinutes());
+    const hm = pad2(q.getHours()) + ":" + pad2(q.getMinutes()), dm = pad2(q.getDate()) + "/" + pad2(q.getMonth() + 1);
+    if (d.diario) return "cotação de " + dm;
+    return q.toDateString() === new Date().toDateString() ? "hoje, " + hm : "último valor: " + dm + " às " + hm;
   }
-  function dolarCard() {
-    const atual = dolar && Date.now() - dolar.t < DOLAR_TTL;
-    if (!atual) buscarDolar().then((d) => { if (d && tab === "inicio" && !document.querySelector(".fx[data-t='" + d.t + "']")) renderPanel(); });
-    if (!dolar) return null;
-    const d = dolar, sobe = d.pct > 0, desce = d.pct < 0;
-    return el("button", { type: "button", class: "fx", "data-t": String(d.t), "aria-label": "Dólar hoje " + fmtDolar(d.v) + ". Toque para atualizar.",
-      onclick: async () => { const b = await buscarDolar(true); showToast(b ? "Dólar: " + fmtDolar(b.v) + " (" + dolarQuando(b) + ")" : "Não consegui atualizar o dólar agora."); renderPanel(); } },
-      el("span", { class: "fx-ico", text: "US$" }),
-      el("span", { class: "fx-txt" }, el("span", { class: "label", text: "Dólar hoje" }), el("span", { class: "fx-sub", text: dolarQuando(d) })),
-      el("span", { class: "fx-val" }, el("b", { class: "num", text: fmtDolar(d.v) }),
-        d.pct == null || isNaN(d.pct) ? null : el("span", { class: "fx-pct num " + (sobe ? "out" : desce ? "in" : ""), text: (sobe ? "▲ " : desce ? "▼ " : "") + Math.abs(d.pct).toFixed(2).replace(".", ",") + "%" })));
+  const pctTxt = (p) => Math.abs(p).toFixed(2).replace(".", ",") + "%";
+  function cotacoesCard() {
+    if (!(cotOk(cot) && Date.now() - cot.t < COT_TTL)) buscarCotacoes().then((c) => { if (c && tab === "inicio" && !document.querySelector(".fx[data-t='" + c.t + "']")) renderPanel(); });
+    if (!cotOk(cot)) return null;
+    const moeda = (k) => {
+      const d = cot[k], m = MOEDAS[k], sobe = d.pct > 0, desce = d.pct < 0;
+      return el("span", { class: "fx-moeda" },
+        el("span", { class: "fx-ico", text: m.sigla }),
+        el("span", { class: "fx-txt" }, el("span", { class: "label", text: cap(m.nome) }),
+          el("b", { class: "num", text: fmtCot(d.v) }),
+          d.pct == null || isNaN(d.pct) ? null : el("span", { class: "fx-pct num " + (sobe ? "out" : desce ? "in" : ""), text: (sobe ? "▲ " : desce ? "▼ " : "") + pctTxt(d.pct) })));
+    };
+    return el("button", { type: "button", class: "fx", "data-t": String(cot.t), "aria-label": "Cotações: dólar " + fmtCot(cot.USD.v) + ", euro " + fmtCot(cot.EUR.v) + ". Toque para atualizar.",
+      onclick: async () => { const c = await buscarCotacoes(true); showToast(c ? "Dólar " + fmtCot(c.USD.v) + " · Euro " + fmtCot(c.EUR.v) + " (" + cotQuando(c.USD) + ")" : "Não consegui atualizar as cotações agora."); renderPanel(); } },
+      el("span", { class: "fx-moedas" }, moeda("USD"), moeda("EUR")),
+      el("span", { class: "fx-sub", text: cotQuando(cot.USD) + " · toque para atualizar" }));
   }
-  function ehPerguntaDolar(raw) {
+  // "quanto tá o dólar?", "cotação do euro", "cotações de hoje" -> lista de moedas pedidas (ou null)
+  function perguntaCotacao(raw) {
     const t = wordsToDigits(norm(raw));
-    return /\bdolar(es)?\b/.test(t) && !/\d/.test(t) && !/\b(gastei|gasto|paguei|recebi|ganhei|comprei|entrada|boleto|parcela)\b/.test(t) && /\b(cotacao|quanto|valor|preco|hoje|ta|esta|como|qual)\b/.test(t);
+    if (/\d/.test(t) || /\b(gastei|gasto|paguei|recebi|ganhei|comprei|entrada|boleto|parcela)\b/.test(t)) return null;
+    const ks = Object.keys(MOEDAS).filter((k) => MOEDAS[k].re.test(t));
+    const pergunta = /\b(cotacao|cotacoes|quanto|valor|preco|hoje|ta|esta|como|qual)\b/.test(t);
+    if (ks.length && pergunta) return ks;
+    if (/\b(cotacao|cotacoes|moedas)\b/.test(t)) return Object.keys(MOEDAS);
+    return null;
   }
-  async function respostaDolar() {
-    const d = await buscarDolar(true);
-    if (!d) return { text: "Não consegui ver a cotação do dólar agora. Confira a internet e tente de novo." };
-    const var_ = d.pct == null || isNaN(d.pct) || d.pct === 0 ? "" : (d.pct > 0 ? ", subiu " : ", caiu ") + Math.abs(d.pct).toFixed(2).replace(".", ",") + "% hoje";
-    const reais = Math.floor(d.v), cent = Math.round((d.v - reais) * 100);
-    return { text: "O dólar está em " + fmtDolar(d.v) + var_ + " (" + dolarQuando(d).replace(/^hoje, /, "atualizado às ") + ").", spoken: "O dólar está em " + reais + " reais e " + cent + " centavos" + var_ + ".", tab: "inicio" };
+  async function respostaCotacao(ks) {
+    const c = await buscarCotacoes(true);
+    if (!c) return { text: "Não consegui ver as cotações agora. Confira a internet e tente de novo." };
+    const frases = ks.map((k) => {
+      const d = c[k], m = MOEDAS[k];
+      const v = d.pct == null || isNaN(d.pct) || d.pct === 0 ? "" : (d.pct > 0 ? ", subiu " : ", caiu ") + pctTxt(d.pct) + " hoje";
+      const reais = Math.floor(d.v), cent = Math.round((d.v - reais) * 100);
+      return { t: "O " + m.nome + " está em " + fmtCot(d.v) + v, f: "O " + m.nome + " está em " + reais + " reais e " + cent + " centavos" + v };
+    });
+    return { text: frases.map((x) => x.t).join(".\n") + " (" + cotQuando(c[ks[0]]).replace(/^hoje, /, "atualizado às ") + ").", spoken: frases.map((x) => x.f).join(". ") + ".", tab: "inicio" };
+  }
+  // "gastei 50 dólares", "paguei 30 euros" -> converte para reais pela cotação do dia antes de entender a frase
+  const NUM_RE = "(\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,(\\d{1,2}))?(\\s*mil)?";
+  const MOEDA_RES = [
+    ["USD", new RegExp("(?:us\\$|u\\$|usd)\\s*" + NUM_RE, "gi")],
+    ["USD", new RegExp(NUM_RE + "\\s*(?:d[oó]lar(?:es)?|usd|doletas?)(?![a-z])", "gi")],
+    ["EUR", new RegExp("€\\s*" + NUM_RE, "gi")],
+    ["EUR", new RegExp(NUM_RE + "\\s*(?:euros?|eur|€)(?![a-z])", "gi")],
+  ];
+  function acharMoedas(txt) {
+    const achados = [];
+    for (const [k, re] of MOEDA_RES) { re.lastIndex = 0; let m; while ((m = re.exec(txt))) { let v = parseFloat(m[1].replace(/\./g, "") + (m[2] ? "." + (m[2].length === 1 ? m[2] + "0" : m[2]) : "")); if (m[3]) v *= 1000; if (v > 0) achados.push({ k, v, ini: m.index, fim: m.index + m[0].length }); } }
+    return achados.sort((a, b) => a.ini - b.ini).filter((a, i, arr) => !i || a.ini >= arr[i - 1].fim);
+  }
+  async function converterMoedas(raw) {
+    let txt = raw, achados = acharMoedas(txt);
+    if (!achados.length) { const n = wordsToDigits(norm(raw)); if (Object.values(MOEDAS).some((m) => m.re.test(n))) { txt = n; achados = acharMoedas(txt); } }
+    if (!achados.length) return null;
+    const c = await buscarCotacoes();
+    if (!c) return { erro: "Não consegui ver a cotação agora para converter. Tente de novo daqui a pouco ou fale o valor em reais." };
+    let out = "", pos = 0; const contas = [];
+    // "10 dólares e 5 euros" -> soma num valor só
+    const grupos = [];
+    for (const a of achados) { const g = grupos[grupos.length - 1]; if (g && /^\s*(e|mais|\+|,)\s*$/i.test(txt.slice(g.fim, a.ini))) { g.itens.push(a); g.fim = a.fim; } else grupos.push({ ini: a.ini, fim: a.fim, itens: [a] }); }
+    for (const g of grupos) {
+      let soma = 0;
+      for (const a of g.itens) { const taxa = c[a.k].v, brl = Math.round(a.v * taxa * 100) / 100; soma += brl; contas.push(MOEDAS[a.k].sigla + " " + a.v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " × R$ " + taxa.toFixed(4).replace(".", ",") + " = " + BRL.format(brl)); }
+      soma = Math.round(soma * 100) / 100;
+      out += txt.slice(pos, g.ini) + "R$ " + soma.toFixed(2).replace(".", ","); pos = g.fim;
+      if (g.itens.length > 1) contas.push("total " + BRL.format(soma));
+    }
+    out += txt.slice(pos);
+    const ks = [...new Set(achados.map((a) => a.k))];
+    return { texto: out, nota: "Convertido pela cotação do " + ks.map((k) => MOEDAS[k].nome).join(" e do ") + " (" + cotQuando(c[ks[0]]) + "): " + contas.join("; ") + "." };
   }
 
   function renderPanel() {
@@ -2774,7 +2814,7 @@ window.__startSantos = () => {
   function renderPanelInner() {
     const p = $("panel"); p.replaceChildren();
     if (tab === "inicio") {
-      const fx = dolarCard(); if (fx) p.append(fx);
+      const fx = cotacoesCard(); if (fx) p.append(fx);
       renderCalendario(p, true);
       if (!movs().length && !boletos().length && !eventos().length) {
         p.append(el("div", { class: "empty" },
