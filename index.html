@@ -390,6 +390,8 @@ button { cursor: pointer; }
 .day { background: rgba(150, 205, 225, .06); }
 .tiles, #agendaBox, .chat { display: none !important; }
 .back { display: none !important; }
+.viewer .back { display: inline-flex !important; align-items: center; gap: 4px; flex: none; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); border-radius: 999px; padding: 9px 16px 9px 12px; font-weight: 700; font-size: 15px; }
+.viewer .back svg { width: 18px; height: 18px; }
 
 /* ---------- lateral ---------- */
 .side { position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: var(--side-w); padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding-left: env(safe-area-inset-left, 0px);
@@ -519,7 +521,7 @@ button { cursor: pointer; }
 </div>
 <div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
   <div class="viewer-top">
-    <button type="button" class="back" id="viewerClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Fechar</button>
+    <button type="button" class="back" id="viewerClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Voltar</button>
     <h2 id="viewerTitle"></h2>
   </div>
   <div class="viewer-body" id="viewerBody"></div>
@@ -1057,6 +1059,7 @@ window.__startSantos = () => {
     }
   }
   $("viewerClose").addEventListener("click", closeViewer);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden) closeViewer(); });
   function pickFile(cb) {
     const inp = document.createElement("input");
     inp.type = "file"; inp.accept = "application/pdf,image/*";
