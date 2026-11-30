@@ -2003,7 +2003,7 @@ window.__startSantos = () => {
 
   /* ---------- telas ---------- */
   let tab = lsGet("santos-aba", "inicio");
-  let openMov = null, openBol = null, bolFormOpen = false, confirmBol = null, editNota = null, showOldPaid = false, exportTxt = null, importObj = null, importOpen = false, shareEntrar = false, shareConfirm = false, renaming = null, newTabTipo = "financeiro", selDay = null, calMonth = null, entFormOpen = null, cartEdit = null, agendaAll = false, evFormOpen = null, confirmEv = null, showPastEv = false;
+  let openMov = null, openBol = null, bolFormOpen = false, confirmBol = null, editNota = null, showOldPaid = false, exportTxt = null, importObj = null, importConfirm = null, importOpen = false, shareEntrar = false, shareConfirm = false, renaming = null, newTabTipo = "financeiro", selDay = null, calMonth = null, entFormOpen = null, cartEdit = null, agendaAll = false, evFormOpen = null, confirmEv = null, showPastEv = false;
   const subView = {};
   let confirmDel = null;
   function setTabKeep() { renderPanel(); }
@@ -2932,7 +2932,7 @@ window.__startSantos = () => {
         const bkAbas = ((bk.config && bk.config.abas) || []).filter((t) => t && t.id && !customTabs().some((a) => a.id === t.id));
         const faltando = Object.entries(bk).filter(([k, d]) => d && typeof d === "object" && d.kind && d.kind !== "config" && d.kind !== "listacfg" && !docs[k]);
         const daAba = (id) => faltando.filter(([k, d]) => d.aba === id || k === "carteira-" + id);
-        dados.append(el("p", { class: "mov-sub", text: bkAbas.length ? "Abas que estão na cópia e sumiram daqui. Toque para trazer de volta (nada do que já está no Santos é mudado):" : "Nenhuma aba sumida nesta cópia." }));
+        dados.append(el("p", { class: "mov-sub", text: bkAbas.length ? "Abas que estão na cópia e sumiram daqui. Toque para trazer de volta (nada do que já está no Santos é mudado):" : "O que fazer com esta cópia:" }));
         for (const t of bkAbas) {
           const n = daAba(t.id).filter(([, d]) => d.kind === "boleto").length;
           dados.append(el("button", { type: "button", class: "btn", text: "Recuperar " + t.nome + (n ? " (" + n + (n === 1 ? " conta)" : " contas)") : ""), onclick: async () => {
@@ -2942,13 +2942,28 @@ window.__startSantos = () => {
             importObj = null; showToast("Pronto: a aba " + t.nome + " voltou."); setTab(t.id);
           } }));
         }
+        const bkExist = ((bk.config && bk.config.abas) || []).filter((t) => t && t.id && customTabs().some((a) => a.id === t.id));
+        for (const t of bkExist) {
+          const novos = Object.entries(bk).filter(([, d]) => d && d.aba === t.id && (d.kind === "boleto" || d.kind === "nota"));
+          if (!novos.length) continue;
+          if (importConfirm === t.id) {
+            dados.append(el("div", { class: "confirm" }, el("p", { text: "Trocar as contas da aba " + t.nome + " pelas da cópia (" + novos.filter(([, d]) => d.kind === "boleto").length + " contas)? As entradas, gastos e a carteira dessa aba continuam." }),
+              el("button", { type: "button", class: "danger", text: "Trocar", onclick: async () => {
+                const manter = new Set(novos.map(([k]) => k));
+                for (const [k, d] of Object.entries(docs)) if (d.aba === t.id && (d.kind === "boleto" || d.kind === "nota") && !manter.has(k)) await del(k);
+                for (const [k, d] of novos) await put(k, d);
+                importObj = null; importConfirm = null; showToast("Pronto: a aba " + t.nome + " foi atualizada com a cópia."); setTab(t.id);
+              } }),
+              el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { importConfirm = null; renderPanel(); } })));
+          } else dados.append(el("button", { type: "button", class: "btn", text: "Atualizar " + t.nome + " com a cópia", onclick: () => { importConfirm = t.id; renderPanel(); } }));
+        }
         if (faltando.length) dados.append(el("button", { type: "button", class: "btn ghost", text: "Trazer tudo o que falta (" + faltando.length + ")", onclick: async () => {
           const c = config();
           if (bkAbas.length) await put("config", { kind: "config", hidden: c.hidden || [], abas: [...(c.abas || []), ...bkAbas], seeds: c.seeds || [], nomes: c.nomes || {} });
           for (const [k, d] of faltando) await put(k, d);
           importObj = null; renderPanel(); showToast("Trouxe " + faltando.length + " registros que faltavam. O que já estava aqui não mudou.");
         } }));
-        dados.append(el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { importObj = null; renderPanel(); } }));
+        dados.append(el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { importObj = null; importConfirm = null; renderPanel(); } }));
       } else if (importOpen) {
         const lerArq = el("input", { type: "file", id: "impArq", accept: ".txt,.json,text/plain,application/json", style: "display:none", onchange: async (e) => {
           const fl = e.currentTarget.files && e.currentTarget.files[0]; if (!fl) return;
