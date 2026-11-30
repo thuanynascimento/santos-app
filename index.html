@@ -546,6 +546,16 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
 .des-lab { height: 22px; display: grid; place-items: center; font-size: 11px; font-weight: 600; text-transform: capitalize; }
 .des-leg { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
 .des-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.tag-fixa { display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; }
+.split-fixa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.split-fixa > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; }
+.split-fixa b { font-size: 16px; font-weight: 700; }
+@media (max-width: 520px) {
+  .tot3 { grid-template-columns: 1fr; gap: 6px; }
+  .tot3 > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; }
+  .tot3 b { margin-top: 0; font-size: 16px; overflow: visible; }
+  .split-fixa b { font-size: 15px; }
+}
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -1007,6 +1017,13 @@ window.__startSantos = () => {
       let sc = 0;
       for (const w of words) if (hay.includes(w) || (w.length >= 5 && hay.includes(w.slice(0, -1)))) sc += 2;
       if (valor != null && Math.abs((b.valor || 0) - valor) < 0.005) sc += 3;
+      if (sc > 0) {
+        // mesmo nome em abas diferentes: vale a aba falada ("da aba X") ou a aba aberta
+        const nomeAba = norm(abaNome(b.aba || null));
+        if (words.some((w) => nomeAba.includes(w) && !hay.includes(w))) sc += 1.5;
+        if ((b.aba || null) === (isCustom(tab) ? tab : null)) sc += 0.5;
+        if (b.vence) sc += 0.01 * Math.max(0, 1 - daysUntil(b.vence) / 400);
+      }
       if (sc > bestScore) { best = b; bestScore = sc; }
     }
     if (best && bestScore >= 2) return best;
@@ -1145,7 +1162,7 @@ window.__startSantos = () => {
   async function payBoleto(b, valor) {
     const v = valor || b.valor;
     if (!(v > 0)) return { text: "Quanto você pagou no boleto " + b.nome.toLowerCase() + "? Diga: paguei " + b.nome.toLowerCase() + ", 150 reais." };
-    let cat = b.aba ? "Conta paga" : guessCat(norm(b.nome), "saida"); if (cat === "Outros") cat = "Boletos";
+    const cat = "Contas fixas";
     const movId = await addMov("saida", v, cat, b.nome, Date.now(), b.aba || null);
     undoStack.pop();
     const prev = bolBody(b);
@@ -2437,6 +2454,7 @@ window.__startSantos = () => {
     if (diff === 1) return "Ontem";
     return d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" });
   }
+  const ehFixa = (m) => m.tipo === "saida" && (m.categoria === "Contas fixas" || m.categoria === "Conta paga" || m.categoria === "Boletos" || boletos().some((b) => b.movId === m.id));
   function movRow(m) {
     const isIn = m.tipo === "entrada";
     const open = openMov === m.id;
@@ -2444,7 +2462,7 @@ window.__startSantos = () => {
       el("span", { class: "mov-ico " + (isIn ? "in" : "out"), text: isIn ? "+" : "−", "aria-hidden": "true" }),
       el("span", { class: "mov-main" },
         el("div", { class: "mov-desc", text: m.descricao }),
-        el("div", { class: "mov-sub", text: m.categoria + " · " + new Date(m.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) })),
+        el("div", { class: "mov-sub" }, ehFixa(m) ? el("span", { class: "tag-fixa", text: "Conta fixa paga" }) : null, (ehFixa(m) ? " " : m.categoria + " · ") + new Date(m.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }))),
       el("span", { class: "mov-val num " + (isIn ? "in" : "out"), text: (isIn ? "+ " : "− ") + fmt(m.valor) })
     );
     if (!open) return [row];
@@ -2472,7 +2490,13 @@ window.__startSantos = () => {
       el("div", {}, el("span", { class: "label", text: "Entrou" }), el("b", { class: "in num", text: fmt(tIn) })),
       el("div", {}, el("span", { class: "label", text: "Gastou" }), el("b", { class: "out num", text: fmt(tOut) })),
       el("div", {}, el("span", { class: "label", text: "Sobrou" }), el("b", { class: "num " + (res < 0 ? "out" : "in"), text: fmt(res) }))));
-    const map = {}; for (const m of ofM) if (m.tipo === "saida") { const k = ABA ? m.descricao : m.categoria; map[k] = (map[k] || 0) + m.valor; }
+    if (tOut > 0) {
+      const tFixa = ofM.filter(ehFixa).reduce((x, m) => x + m.valor, 0);
+      p.append(el("div", { class: "split-fixa" },
+        el("div", {}, el("span", { class: "label", text: "Contas fixas pagas" }), el("b", { class: "num", text: fmt(tFixa) })),
+        el("div", {}, el("span", { class: "label", text: "Gastos do dia a dia" }), el("b", { class: "num", text: fmt(tOut - tFixa) }))));
+    }
+    const map = {}; for (const m of ofM) if (m.tipo === "saida") { const k = ABA ? m.descricao : (ehFixa(m) ? "Contas fixas" : m.categoria); map[k] = (map[k] || 0) + m.valor; }
     const cats = Object.entries(map).sort((x, y) => y[1] - x[1]);
     if (cats.length) {
       p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Para onde foi o dinheiro" })));
