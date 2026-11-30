@@ -2505,9 +2505,29 @@ window.__startSantos = () => {
         el("span", { text: n }), el("b", { class: "num", text: fmt(v) }),
         el("div", { class: "bar" }, (() => { const i = el("i"); i.style.width = Math.max(4, (v / max) * 100) + "%"; return i; })())))));
     }
-    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Registros de " + ymLabel(selMonth) }), ofM.length ? el("span", { class: "mov-sub", text: "Toque para corrigir ou apagar" }) : null));
-    if (ofM.length) p.append(movList(ofM));
-    else p.append(el("p", { class: "mov-sub", text: "Nada anotado nesta aba em " + ymLabel(selMonth) + ". Entradas e contas pagas aparecem aqui." }));
+    // contas fixas do mês: pagas em verde, a pagar normais (igual à lista de contas)
+    const movIds = new Set(ofM.map((m) => m.id));
+    const fixas = boletos().filter((b) => (b.aba || null) === ABA && ((b.vence && b.vence.slice(0, 7) === selMonth) || (b.pago && b.movId && movIds.has(b.movId)) || (!b.vence && !b.pago && !isFuture(b) && selMonth === ymNow())))
+      .sort((x, y) => (x.pago === y.pago ? 0 : x.pago ? 1 : -1) || ((x.vence || "9999") < (y.vence || "9999") ? -1 : (x.vence || "9999") > (y.vence || "9999") ? 1 : x.criado - y.criado));
+    const movDeFixa = new Set(fixas.map((b) => b.movId).filter(Boolean));
+    if (fixas.length) {
+      const pagas = fixas.filter((b) => b.pago);
+      p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas fixas de " + ymLabel(selMonth) }), el("span", { class: "mov-sub", text: pagas.length + " de " + fixas.length + " pagas" })));
+      const box = el("div", { class: "list" });
+      for (const b of fixas) {
+        const sub = b.pago ? "Pago em " + (b.pagoEm ? new Date(b.pagoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "—") : b.vence ? "Vence " + fmtDue(b.vence) : "Sem data";
+        box.append(el("div", { class: "bline" + (b.pago ? " pago" : "") },
+          el("button", { type: "button", class: "mov", onclick: () => { subView[ABA || "contas"] = b.pago ? "pagas" : "contas"; openBol = b.id; renderPanel(); } },
+            el("span", { class: "mov-ico " + (b.pago ? "in" : "wallet-ico"), text: b.pago ? "✓" : "$", "aria-hidden": "true" }),
+            el("span", { class: "mov-main" }, el("div", { class: "mov-desc", text: b.nome }), el("div", { class: "mov-sub", text: sub })),
+            el("span", { class: "mov-val num" + (b.valor ? "" : " mov-sub") }, b.valor ? fmt(b.valor) : b.pago ? "Quitado" : "Sem valor"))));
+      }
+      p.append(box);
+    }
+    const avulsos = ofM.filter((m) => !movDeFixa.has(m.id));
+    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: (fixas.length ? "Outros registros de " : "Registros de ") + ymLabel(selMonth) }), avulsos.length ? el("span", { class: "mov-sub", text: "Toque para corrigir ou apagar" }) : null));
+    if (avulsos.length) p.append(movList(avulsos));
+    else p.append(el("p", { class: "mov-sub", text: "Nenhum outro gasto ou entrada anotado nesta aba em " + ymLabel(selMonth) + "." }));
     const set = new Set(mine.map((m) => ymOf(m.em))); set.add(ymNow());
     const months = [...set].sort().reverse();
     if (months.length > 1) {
