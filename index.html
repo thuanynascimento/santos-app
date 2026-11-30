@@ -2541,9 +2541,10 @@ window.__startSantos = () => {
       const cur = subView[key] || "contas";
       p.append(el("div", { class: "seg", role: "tablist" },
         el("button", { type: "button", role: "tab", id: "seg-contas", "aria-selected": String(cur === "contas"), text: "Contas", onclick: () => { subView[key] = "contas"; renderPanel(); } }),
+        el("button", { type: "button", role: "tab", id: "seg-pagas", "aria-selected": String(cur === "pagas"), text: "Pagas", onclick: () => { subView[key] = "pagas"; renderPanel(); } }),
         el("button", { type: "button", role: "tab", id: "seg-extrato", "aria-selected": String(cur === "extrato"), text: "Extrato", onclick: () => { subView[key] = "extrato"; renderPanel(); } })));
       if (cur === "extrato") { renderExtrato(p, ABA); return; }
-      renderEntradas(p, ABA);
+      if (cur === "contas") renderEntradas(p, ABA);
       const all = boletos().filter((b) => (b.aba || null) === ABA);
       let open = openBoletos(ABA), future = all.filter(isFuture);
       const ymCount0 = {}; for (const b of open) if (b.vence) ymCount0[b.vence.slice(0, 7)] = (ymCount0[b.vence.slice(0, 7)] || 0) + 1;
@@ -2553,13 +2554,13 @@ window.__startSantos = () => {
       const paidNow = all.filter((b) => b.pago && (b.vence ? b.vence.slice(0, 7) === ymCiclo : (b.pagoEm && ymOf(b.pagoEm) === ymNow())));
       const paid = all.filter((b) => b.pago && !paidNow.includes(b)).sort((a, b) => (b.pagoEm || 0) - (a.pagoEm || 0)).slice(0, 20);
       const byDue = (a, b) => ((a.vence || "9999") < (b.vence || "9999") ? -1 : (a.vence || "9999") > (b.vence || "9999") ? 1 : a.criado - b.criado);
-      const mesLista = open.slice().sort(byDue).concat(paidNow.slice().sort(byDue));
+      const mesLista = open.slice().sort(byDue);
       const totPago = paidNow.reduce((x, b) => x + (b.valor || 0), 0);
       const total = open.reduce((s, b) => s + (b.valor || 0), 0);
       const semValor = open.filter((b) => !b.valor).length;
       const ymLista = ymCiclo;
-      if (mesLista.length) p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas de " + ymLabel(ymLista) })));
-      if (mesLista.length) {
+      if (cur === "contas" && mesLista.length) p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas de " + ymLabel(ymLista) })));
+      if (cur === "contas" && (mesLista.length || paidNow.length)) {
         const estTot = total + totPago;
         const slot = p.querySelector(".wal-est");
         if (slot) {
@@ -2573,7 +2574,8 @@ window.__startSantos = () => {
         if (curtas.length) p.append(el("p", { class: "est-note", text: joinPt(curtas.map((b) => b.nome)) + (curtas.length === 1 ? " é paga" : " são pagas") + " por semana ou por dia: o estimado conta só um pagamento de cada." }));
         if (semValor) p.append(el("p", { class: "est-note", text: semValor + (semValor === 1 ? " conta ainda está" : " contas ainda estão") + " sem valor e não " + (semValor === 1 ? "entra" : "entram") + " no estimado. Toque no lápis para colocar o valor." }));
       }
-      if (bolFormOpen) {
+      if (cur !== "contas") { /* aba Pagas: sem formulário de conta nova */ }
+      else if (bolFormOpen) {
         const f = el("form", { class: "bform", onsubmit: async (e) => {
           e.preventDefault();
           const nome = $("bNome").value.trim(), vv = findValue(norm($("bValor").value).replace(/^r\$\s*/, "")), vence = $("bVence").value || null, cod = $("bCod").value.trim();
@@ -2695,17 +2697,26 @@ window.__startSantos = () => {
         acts.append(el("button", { type: "button", class: "danger", text: "Excluir conta", onclick: () => { confirmBol = b.id; renderPanel(); } }));
         return [...out, acts];
       };
+      if (cur === "pagas") {
+        const pagas = all.filter((b) => b.pago);
+        if (!pagas.length) { p.append(el("div", { class: "empty" }, el("p", { text: "Nenhuma conta paga ainda. Quando você marcar uma conta como paga, ela sai da lista e vem para cá, separada por mês." }))); return; }
+        const porMes = {};
+        for (const b of pagas) { const ym = b.vence ? b.vence.slice(0, 7) : (b.pagoEm ? ymOf(b.pagoEm) : ymNow()); (porMes[ym] = porMes[ym] || []).push(b); }
+        for (const ym of Object.keys(porMes).sort().reverse()) {
+          const lst = porMes[ym].sort(byDue), tot = lst.reduce((x, b) => x + (b.valor || 0), 0);
+          p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: cap(ymLabel(ym, true)) }), el("span", { class: "mov-sub num", text: lst.length + (lst.length === 1 ? " conta · " : " contas · ") + fmt(tot) })));
+          const box = el("div", { class: "list" }); for (const b of lst) box.append(...bolRow(b)); p.append(box);
+        }
+        p.append(el("p", { class: "mov-sub", text: "Toque no lápis para ver ou desmarcar o pagamento." }));
+        return;
+      }
       if (mesLista.length) {
         const box = el("div", { class: "list" }); for (const b of mesLista) box.append(...bolRow(b)); p.append(box);
       }
-      else p.append(el("p", { class: "mov-sub", text: "Nenhuma conta neste mês." }));
+      else p.append(el("p", { class: "mov-sub", text: paidNow.length ? "Tudo pago neste mês! As pagas estão na aba Pagas." : "Nenhuma conta neste mês." }));
       if (future.length) {
         p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Próximos meses" }), el("span", { class: "mov-sub", text: "Aparecem em a pagar perto do vencimento" })));
         const box = el("div", { class: "list" }); for (const b of future) box.append(...bolRow(b)); p.append(box);
-      }
-      if (paid.length) {
-        p.append(el("button", { type: "button", class: "add-toggle", text: (showOldPaid ? "Esconder" : "Ver") + " contas de outros meses já pagas (" + paid.length + ")", onclick: () => { showOldPaid = !showOldPaid; renderPanel(); } }));
-        if (showOldPaid) { const box = el("div", { class: "list" }); for (const b of paid) box.append(...bolRow(b)); p.append(box); }
       }
       p.append(el("p", { class: "mov-sub", text: "Toque no lápis para editar ou marcar como paga, e no × para excluir." }));
   }
