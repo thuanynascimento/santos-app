@@ -572,6 +572,11 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
   .des-tot .label { font-size: 11px; }
   .des-tot b { font-size: 16px; overflow: visible; }
 }
+.fix { flex-wrap: wrap; align-items: flex-end; flex: 1 1 100%; }
+.fix .fix-l { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; color: var(--muted); flex: 1 1 110px; min-width: 0; }
+.fix .fix-l.nome { flex: 1 1 100%; }
+.fix .fix-l input { width: 100%; }
+.fix button { padding: 9px 18px; font-size: 14px; }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -909,25 +914,25 @@ window.__startSantos = () => {
   }
   // Todos os valores do texto, na ordem
   function findValues(t) {
-    const re = /(r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?(?!\d)\s*(mil|k)?\s*(reais|real|conto|contos|pila|pilas)?(?:\s+e\s+(\d{1,2})\s*(centavos?)?)?/g;
+    const re = /(r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?(?!\d)\s*(mil|k)?\s*(reais|real|conto|contos|pila|pilas)?(?:\s*\be\s+(\d{1,2})(?!\d)\s*(centavos?)?)?/g;
     const out = []; let m;
     while ((m = re.exec(t))) {
       let v = parseFloat(m[2].replace(/\./g, "") + (m[3] ? "." + (m[3].length === 1 ? m[3] + "0" : m[3]) : ""));
       if (m[4]) v *= 1000;
-      if (m[6] && (m[5] || m[7])) v += parseInt(m[6], 10) / 100;
+      if (m[6] && (m[5] || m[7] || (m[6].length === 2 && !m[3] && !m[4]))) v += parseInt(m[6], 10) / 100;
       out.push({ v, start: m.index, end: m.index + m[0].length });
     }
     return out;
   }
   // Acha um valor em reais no texto normalizado
   function findValue(t) {
-    const re = /(r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?(?!\d)\s*(mil|k)?\s*(reais|real|conto|contos|pila|pilas)?(?:\s+e\s+(\d{1,2})\s*(centavos?)?)?/g;
+    const re = /(r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?(?!\d)\s*(mil|k)?\s*(reais|real|conto|contos|pila|pilas)?(?:\s*\be\s+(\d{1,2})(?!\d)\s*(centavos?)?)?/g;
     let m, best = null;
     while ((m = re.exec(t))) {
       let v = parseFloat(m[2].replace(/\./g, "") + (m[3] ? "." + (m[3].length === 1 ? m[3] + "0" : m[3]) : ""));
       if (m[4]) v *= 1000;
       const money = !!(m[1] || m[4] || m[5] || m[7]);
-      if (m[6] && (m[5] || m[7])) v += parseInt(m[6], 10) / 100;
+      if (m[6] && (m[5] || m[7] || (m[6].length === 2 && !m[3] && !m[4]))) v += parseInt(m[6], 10) / 100;
       const cand = { v, money, start: m.index, end: m.index + m[0].length };
       if (!best || (money && !best.money)) best = cand;
       if (best.money) break;
@@ -1471,7 +1476,7 @@ window.__startSantos = () => {
   async function understand(raw) {
     rememberRaw(raw);
     let t = norm(raw).replace(/^(oi|ola|ei|e ai)\s*,?\s*/, "").replace(/^santos\b[,!.:]?\s*/, "").replace(/[!?]+$/g, "").trim();
-    t = wordsToDigits(t);
+    t = wordsToDigits(t).replace(/(\d),\s(\d{2})(?!\d)/g, "$1,$2");
     if (!t) return { text: "Oi! Pode falar. Por exemplo: gastei 30 no almoço." };
 
     // desfazer
@@ -1881,7 +1886,7 @@ window.__startSantos = () => {
       const nome = norm(a.nome), chaves = nome.split(" ").filter((w) => w.length >= 4 && !ABA_GEN.has(w));
       for (const k of [nome, ...chaves]) { const m = t.match(new RegExp("\\b" + prep + "(?:despesas\\s+(?:da\\s+|de\\s+)?)?" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b")); if (m) return { aba: a.id, trecho: m[0] }; }
     }
-    const mc = t.match(/\b(?:na|da|de|pra|para|em)\s+(?:aba\s+)?(?:minhas contas|casa|contas da casa|despesas de casa|despesas da casa)\b/);
+    const mc = t.match(/\b(?:(?:na|da|de|do|pra|para|em|nas|nos)\s+)?(?:aba\s+)?(?:minhas contas|contas da casa|contas de casa|despesas?\s+(?:de\s+|da\s+)?casa|gastos?\s+(?:de\s+|da\s+)?casa)\b/) || t.match(/\b(?:na|da|de|pra|para|em)\s+(?:aba\s+)?casa\b/);
     if (mc) return { aba: null, trecho: mc[0] };
     return null;
   }
@@ -2515,13 +2520,20 @@ window.__startSantos = () => {
       e.preventDefault();
       const v = findValue(norm($("fixInput").value).replace(/^r\$\s*/, ""));
       if (!v || !(v.v > 0)) { $("fixInput").focus(); return; }
+      const nome = cap(($("fixNome").value || "").trim()) || m.descricao;
+      const valor = Math.round(v.v * 100) / 100;
+      if (nome === m.descricao && Math.abs(valor - m.valor) < 0.005) { openMov = null; renderPanel(); return; }
       undoStack.push({ kind: "restore", id: m.id, prev: movBody(m) });
       openMov = null;
-      await put(m.id, { ...movBody(m), valor: Math.round(v.v * 100) / 100 });
-      pushChat("santos", "Corrigi " + m.descricao.toLowerCase() + ": de " + fmt(m.valor) + " para " + fmt(v.v) + ".");
+      await put(m.id, { ...movBody(m), descricao: nome, valor });
+      const mud = [];
+      if (nome !== m.descricao) mud.push("nome para " + nome);
+      if (Math.abs(valor - m.valor) >= 0.005) mud.push("valor de " + fmt(m.valor) + " para " + fmt(valor));
+      pushChat("santos", "Corrigi " + (m.tipo === "entrada" ? "a entrada" : "o gasto") + ": " + mud.join(" e ") + ".");
     } },
-      el("input", { id: "fixInput", type: "text", inputmode: "decimal", value: String(m.valor).replace(".", ","), "aria-label": "Valor certo" }),
-      el("button", { type: "submit", text: "Salvar valor" }));
+      el("label", { class: "fix-l nome" }, "Nome", el("input", { id: "fixNome", type: "text", value: m.descricao || "", maxlength: "60", "aria-label": "Nome do " + (m.tipo === "entrada" ? "entrada" : "gasto") })),
+      el("label", { class: "fix-l" }, "Valor", el("input", { id: "fixInput", type: "text", inputmode: "decimal", value: m.valor.toFixed(2).replace(".", ","), "aria-label": "Valor certo" })),
+      el("button", { type: "submit", text: "Salvar" }));
     return [row, el("div", { class: "mov mov-actions" }, fix, el("button", { type: "button", class: "danger", text: "Apagar", onclick: async () => { undoStack.push({ kind: "restore", id: m.id, prev: { kind: "mov", tipo: m.tipo, valor: m.valor, categoria: m.categoria, descricao: m.descricao, em: m.em, criado: m.criado } }); openMov = null; await del(m.id); pushChat("santos", "Apaguei " + m.descricao.toLowerCase() + " (" + fmt(m.valor) + ")."); } }))];
   }
   function renderExtrato(p, ABA) {
