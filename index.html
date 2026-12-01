@@ -566,6 +566,12 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
 .cart b.out { color: var(--out); }
 .cart-sub { font-size: 11.5px; font-weight: 600; display: flex; flex-wrap: wrap; gap: 0 6px; }
 .cart-dica { font-size: 11px; color: var(--accent); }
+@media (max-width: 520px) {
+  .des-tot { grid-template-columns: 1fr; gap: 4px; }
+  .des-tot > div { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+  .des-tot .label { font-size: 11px; }
+  .des-tot b { font-size: 16px; overflow: visible; }
+}
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -2872,9 +2878,9 @@ window.__startSantos = () => {
     card.append(el("div", { class: "des-head" }, el("h2", { class: "section-title", text: "Desempenho" }),
       opcoes.length > 1 ? el("div", { class: "des-filtro", role: "group", "aria-label": "Mostrar" }, opcoes.map(([k, n]) => el("button", { type: "button", class: "des-chip", "aria-pressed": String(desAba === k), text: n, onclick: () => { desAba = k; renderPanel(); } }))) : null));
     card.append(el("div", { class: "des-tot" },
-      el("div", {}, el("span", { class: "label" }, el("i", { class: "des-sw ent" }), "Entrou"), el("b", { class: "num", text: fmtInteiro(sel.ent) })),
-      el("div", {}, el("span", { class: "label" }, el("i", { class: "des-sw sai" }), "Saiu"), el("b", { class: "num", text: fmtInteiro(sel.sai) })),
-      el("div", {}, el("span", { class: "label", text: "Sobrou" }), el("b", { class: "num " + (sobra < 0 ? "out" : "in"), text: (sobra < 0 ? "− " : "") + fmtInteiro(Math.abs(sobra)) }))));
+      el("div", {}, el("span", { class: "label" }, el("i", { class: "des-sw ent" }), "Entrou"), el("b", { class: "num", text: fmt(sel.ent) })),
+      el("div", {}, el("span", { class: "label" }, el("i", { class: "des-sw sai" }), "Saiu"), el("b", { class: "num", text: fmt(sel.sai) })),
+      el("div", {}, el("span", { class: "label", text: "Sobrou" }), el("b", { class: "num " + (sobra < 0 ? "out" : "in"), text: (sobra < 0 ? "− " : "") + fmt(Math.abs(sobra)) }))));
     card.append(el("p", { class: "des-mes", text: cap(ymLabel(desSel, true)) + (desSel === atual ? " · mês atual" : "") + " · toque num mês para ver" }));
     const plot = el("div", { class: "des-plot" });
     const grade = el("div", { class: "des-grade", "aria-hidden": "true" });
