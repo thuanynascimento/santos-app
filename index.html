@@ -556,6 +556,16 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
   .tot3 b { margin-top: 0; font-size: 16px; overflow: visible; }
   .split-fixa b { font-size: 15px; }
 }
+.carts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.carts.um { grid-template-columns: 1fr; }
+.cart { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 13px; color: var(--fg); min-width: 0; position: relative; overflow: hidden; }
+.cart::after { content: "›"; position: absolute; right: 12px; top: 9px; color: var(--accent); font-size: 18px; }
+.cart .label { font-size: 10.5px; padding-right: 14px; }
+.cart b { font-size: clamp(15px, 4.2vw, 21px); font-weight: 700; line-height: 1.2; white-space: nowrap; letter-spacing: -.01em; }
+.cart-sub::before { content: "no mês"; width: 100%; font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.cart b.out { color: var(--out); }
+.cart-sub { font-size: 11.5px; font-weight: 600; display: flex; flex-wrap: wrap; gap: 0 6px; }
+.cart-dica { font-size: 11px; color: var(--accent); }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -2821,6 +2831,24 @@ window.__startSantos = () => {
       p.append(el("p", { class: "mov-sub", text: "Toque no lápis para editar ou marcar como paga, e no × para excluir." }));
   }
 
+  /* ---------- carteiras na tela inicial (casa + cada aba de gastos e entradas) ---------- */
+  function carteirasCard() {
+    const lista = [[null, "Carteira casa", "contas"], ...customTabs().filter((a) => (a.tipo || "financeiro") === "financeiro").map((a) => [a.id, "Carteira " + a.nome.replace(/^despesas\s+(da\s+|de\s+)?/i, "").toLowerCase(), a.id])];
+    const box = el("div", { class: "carts" + (lista.length === 1 ? " um" : "") });
+    for (const [aba, nome, destino] of lista) {
+      const sd = saldo(aba), cw = carteira(aba);
+      const [a0, b0] = monthRange(ymNow());
+      const ms = movs().filter((m) => (m.aba || null) === aba && m.em >= a0 && m.em < b0);
+      const ent = ms.filter((m) => m.tipo === "entrada").reduce((x, m) => x + m.valor, 0), sai = ms.filter((m) => m.tipo === "saida").reduce((x, m) => x + m.valor, 0);
+      box.append(el("button", { type: "button", class: "cart", "aria-label": nome + ": " + fmt(sd) + ". Abrir.", onclick: () => { if (destino === "contas" || isCustom(destino)) subView[aba || "contas"] = "contas"; setTab(destino); } },
+        el("span", { class: "label", text: nome }),
+        el("b", { class: "num" + (sd < 0 ? " out" : ""), text: fmt(sd) }),
+        el("span", { class: "cart-sub num" }, el("span", { class: "in", text: "+ " + fmt(ent) }), " ", el("span", { class: "out", text: "− " + fmt(sai) })),
+        cw ? null : el("span", { class: "cart-dica", text: "Ajustar valor" })));
+    }
+    return box;
+  }
+
   /* ---------- desempenho: entradas x saídas por mês ---------- */
   let desAba = "casa", desSel = null;
   const BRL0 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -2990,6 +3018,7 @@ window.__startSantos = () => {
     const p = $("panel"); p.replaceChildren();
     if (tab === "inicio") {
       const fx = cotacoesCard(); if (fx) p.append(fx);
+      p.append(carteirasCard());
       p.append(desempenhoCard());
       const alBox = el("div", { class: "alerts" }); if (alertCards(alBox)) p.append(alBox);
       contasProximas(p);
