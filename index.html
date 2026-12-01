@@ -1339,7 +1339,7 @@ window.__startSantos = () => {
   const items = () => Object.entries(sharedCol ? sharedItems : docs).filter(([, d]) => d.kind === "item").map(([id, d]) => ({ id, ...d })).sort((a, b) => (a.feito - b.feito) || (a.criado - b.criado));
   const cartId = (aba) => aba ? "carteira-" + aba : "carteira";
   const carteira = (aba) => docs[cartId(aba || null)] || null;
-  const curAba = () => (isCustom(tab) ? tab : null);
+  const curAba = () => (isCustom(tab) && tipoOf(tab) === "financeiro" ? tab : null);
   function saldo(aba) {
     aba = aba || null;
     const c = carteira(aba);
@@ -1413,7 +1413,7 @@ window.__startSantos = () => {
   /* ---------- ações ---------- */
   async function addMov(tipo, valor, categoria, descricao, em, aba) {
     const id = newId("m");
-    await put(id, { kind: "mov", tipo, valor: Math.round(valor * 100) / 100, categoria, descricao: descricao || categoria, em: em || Date.now(), criado: Date.now(), aba: aba === undefined ? (isCustom(tab) ? tab : null) : aba });
+    await put(id, { kind: "mov", tipo, valor: Math.round(valor * 100) / 100, categoria, descricao: descricao || categoria, em: em || Date.now(), criado: Date.now(), aba: aba === undefined ? curAba() : aba });
     undoStack.push({ kind: "del", ids: [id] });
     return id;
   }
@@ -1473,6 +1473,83 @@ window.__startSantos = () => {
   function joinPt(a) { return a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1]; }
   const PER_LABEL = { hoje: "hoje", ontem: "ontem", semana: "nesta semana", mes: "neste mês" };
 
+  /* ---------- voz nas abas criadas (lista e lembretes) ---------- */
+  const LISTA_GEN = new Set(["lista", "listas", "compras", "compra", "de", "da", "do", "das", "dos", "para", "pra", "minha", "meu", "nossa", "aba", "coisas", "itens", "e"]);
+  const chavesAba = (a) => norm(a.nome).split(" ").filter((w) => w.length >= 3 && !LISTA_GEN.has(w));
+  function findNotas(aba, names) {
+    const list = notas(aba), found = [];
+    for (const n of names) {
+      const k = norm(n); if (!k) continue;
+      const it = list.find((i) => norm(i.texto) === k) || list.find((i) => norm(i.texto).includes(k) || k.includes(norm(i.texto)));
+      if (it && !found.includes(it)) found.push(it);
+    }
+    return found;
+  }
+  async function vozAbaCriada(t) {
+    if (/\b(abre|abrir|abra|cria|criar|crie|exclui|excluir|exclua|apaga a aba|renomeia|renomear|compartilha|esconde|mostra a aba)\b/.test(t) && /\baba\b/.test(t)) return null;
+    const temValor = !!findValue(t) && /\b(reais|real|r\$|gastei|paguei|recebi|ganhei|custou|boleto|vence)\b/.test(t);
+    if (temValor) return null;
+    let alvo = null, explicito = false;
+    for (const a of customTabs().filter((x) => x.tipo === "lista" || x.tipo === "lembretes")) {
+      const ks = chavesAba(a);
+      if (ks.length && ks.every((k) => new RegExp("\\b" + k + "\\b").test(t)) && (/\blista\b/.test(t) || /\baba\b/.test(t) || x_lista_verbo(t) || a.tipo === "lembretes")) { alvo = a; explicito = true; break; }
+    }
+    if (!alvo && isCustom(tab)) { const a = customTabs().find((x) => x.id === tab); if (a && (a.tipo === "lista" || a.tipo === "lembretes")) alvo = a; }
+    if (!alvo) return null;
+    // tira da frase o nome da lista
+    let x = t;
+    if (explicito) for (const k of chavesAba(alvo)) x = x.replace(new RegExp("\\b(?:na|da|pra|para|a|no|do)?\\s*(?:aba\\s+)?(?:lista\\s+)?(?:de\\s+compras\\s+)?(?:da|de|do)?\\s*" + k + "\\b"), " ");
+    x = x.replace(/\b(na|a|da|pra|para|minha|nossa)?\s*(aba\s+)?lista( de compras)?\b/g, " ").replace(/\b(por favor|pfv)\b/g, " ").replace(/\s+/g, " ").trim();
+    if (alvo.tipo === "lembretes") {
+      if (/\b(na|da|pra|para a|dentro da)\s+aba\b/.test(t)) return null;
+      if (!explicito && !/\b(lembra|lembrar|lembre|lembrete|coloca|colocar|anota|anotar|marca|marcar|amanha|hoje|dia|as|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/.test(x)) return null;
+      return await understand(x + " na aba " + norm(alvo.nome));
+    }
+    const rotulo = /^lista\b/i.test(alvo.nome) ? alvo.nome.replace(/^lista/i, "lista") : "lista " + alvo.nome;
+    const nome = alvo.nome, vaPara = () => { if (tab !== alvo.id) setTab(alvo.id); };
+    const pend = () => notas(alvo.id).filter((n) => !n.feito);
+    const tira = (re) => x.replace(re, " ").replace(/\s+/g, " ").trim();
+    if (/\b(o que tem|que tem|quais|mostra|mostrar|ver|le|ler|falta o que|o que falta)\b/.test(x) || (explicito && !x)) {
+      const p0 = pend(); vaPara();
+      return { text: p0.length ? "Na " + rotulo + " tem " + p0.length + (p0.length === 1 ? " item: " : " itens: ") + joinPt(p0.map((n) => n.texto.toLowerCase())) + "." : "A " + rotulo + " está vazia." };
+    }
+    if (/\b(limpa|limpar|tira os comprados|tirar os comprados|apaga os comprados|remove os marcados|tira os marcados)\b/.test(x)) {
+      const fe = notas(alvo.id).filter((n) => n.feito);
+      undoStack.push({ kind: "fn", run: async () => { for (const n of fe) await put(n.id, { kind: "nota", aba: n.aba, texto: n.texto, valor: n.valor, feito: true, criado: n.criado }); } });
+      for (const n of fe) await del(n.id); vaPara();
+      return { text: fe.length ? "Tirei " + fe.length + (fe.length === 1 ? " item marcado" : " itens marcados") + " da " + rotulo + "." : "Não tem nada marcado na " + rotulo + "." };
+    }
+    const RE_TIRA = /\b(tira|tirar|tire|remove|remover|remova|apaga|apagar|apague|exclui|excluir|exclua)\b/;
+    const RE_DESM = /\b(desmarca|desmarcar|desmarque|nao comprei|nao peguei|volta|voltar)\b/;
+    const RE_MARCA = /\b(comprei|compramos|peguei|pegamos|marca|marcar|marque|ja tenho|risca|riscar|risque|feito|fiz|conclui|concluido|pronto)\b/;
+    const RE_ADD = /\b(coloca|colocar|coloque|adiciona|adicionar|adicione|bota|botar|bote|poe|por|ponha|anota|anotar|anote|inclui|incluir|inclua|acabou|acabaram|falta|faltando|preciso|precisa|comprar|lembra de comprar)\b/;
+    const nomesDe = (re) => splitItems(tira(re).replace(/\b(como comprados?|como feitos?|da lista|na lista)\b/g, " ").replace(/\b(ja|tambem)\b/g, " ").replace(/\s+/g, " ").trim()).map((n) => n.replace(/^(de|o|a|os|as|um|uma)\s+/i, "").trim()).filter(Boolean);
+    if (RE_TIRA.test(x)) {
+      const f0 = findNotas(alvo.id, nomesDe(RE_TIRA)); if (!f0.length) return { text: "Não achei isso na " + rotulo + "." };
+      undoStack.push({ kind: "patch", prevs: f0.map((n) => [n.id, { kind: "nota", aba: n.aba, texto: n.texto, valor: n.valor, feito: n.feito, criado: n.criado }]) });
+      for (const n of f0) await del(n.id); vaPara();
+      return { text: "Tirei " + joinPt(f0.map((n) => n.texto.toLowerCase())) + " da " + rotulo + "." };
+    }
+    if (RE_DESM.test(x) || RE_MARCA.test(x)) {
+      const marcar = !RE_DESM.test(x);
+      const f0 = findNotas(alvo.id, nomesDe(marcar ? RE_MARCA : RE_DESM));
+      if (!f0.length) { if (marcar && /\b(comprei|peguei)\b/.test(x)) { /* não estava na lista: só avisa */ } return { text: "Não achei isso na " + rotulo + ". Para colocar, diga: coloca " + (nomesDe(marcar ? RE_MARCA : RE_DESM).join(" e ") || "o item") + "." }; }
+      undoStack.push({ kind: "patch", prevs: f0.map((n) => [n.id, { kind: "nota", aba: n.aba, texto: n.texto, valor: n.valor, feito: n.feito, criado: n.criado }]) });
+      for (const n of f0) await put(n.id, { kind: "nota", aba: n.aba, texto: n.texto, valor: n.valor, feito: marcar, criado: n.criado }); vaPara();
+      return { text: (marcar ? "Marquei " : "Desmarquei ") + joinPt(f0.map((n) => n.texto.toLowerCase())) + " na " + rotulo + "." };
+    }
+    if (RE_ADD.test(x) || explicito || (x.length <= 60 && !/\d/.test(x) && !/\b(gastei|recebi|paguei|carteira|saldo|agenda|boleto|conta|contas|ajuda|desfaz|dolar|euro|cotacao)\b/.test(x))) {
+      const ns = nomesDe(RE_ADD).filter((n) => !findNotas(alvo.id, [n]).some((e) => !e.feito && norm(e.texto) === norm(n)));
+      if (!ns.length) return { text: "Isso já está na " + rotulo + "." };
+      const ids = [];
+      for (const n of ns) { await addNota(alvo.id, n, null); const u = undoStack.pop(); if (u && u.ids) ids.push(...u.ids); }
+      undoStack.push({ kind: "del", ids }); vaPara();
+      return { text: "Coloquei " + joinPt(ns.map((n) => n.toLowerCase())) + " na " + rotulo + "." };
+    }
+    return null;
+  }
+  const x_lista_verbo = (t) => /\b(coloca|colocar|coloque|adiciona|adicionar|adicione|bota|botar|anota|anotar|comprei|peguei|marca|marcar|tira|tirar|desmarca)\b/.test(t);
+
   async function understand(raw) {
     rememberRaw(raw);
     let t = norm(raw).replace(/^(oi|ola|ei|e ai)\s*,?\s*/, "").replace(/^santos\b[,!.:]?\s*/, "").replace(/[!?]+$/g, "").trim();
@@ -1485,6 +1562,7 @@ window.__startSantos = () => {
     if (/\b(ajuda|o que voce faz|o que voce sabe|como funciona|como usar|comandos)\b/.test(t)) return { text: HELP };
 
     const hasList = /\blista\b/.test(t);
+    if (!/\b(desfaz|desfazer|ajuda)\b/.test(t)) { const va = await vozAbaCriada(t); if (va) return va; }
 
     // ----- agenda pessoal -----
     {
