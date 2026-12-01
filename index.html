@@ -1190,7 +1190,11 @@ window.__startSantos = () => {
     for (const o of boletos()) if (!ids.includes(o.id) && !o.pago && isFuture(o) && norm(o.nome) === norm(b.nome)) ids.push(o.id);
     const prevs = ids.map((id) => [id, { ...bolBody({ id, ...docs[id] }), anexo: null, anexoNome: null, anexoTipo: null }]);
     for (const id of ids) { const a = docs[id] && docs[id].anexo; if (a && assetsNs) assetsNs.delete(a).catch(() => {}); }
+    // o valor pago dessa conta sai do extrato e do gráfico junto
+    const movIds = ids.map((id) => docs[id] && docs[id].movId).filter((m) => m && docs[m]);
+    for (const m of movIds) prevs.push([m, { ...docs[m] }]);
     for (const id of ids) await del(id);
+    for (const m of movIds) await del(m);
     undoStack.push({ kind: "patch", prevs });
     return ids.length - 1;
   }
@@ -2688,7 +2692,7 @@ window.__startSantos = () => {
         const line = el("div", { class: "bline" + (b.pago ? " pago" : "") }, row, el("button", { type: "button", class: "item-edit", "aria-label": "Editar a conta " + b.nome, title: "Editar conta", onclick: () => { openBol = open_ ? null : b.id; confirmBol = null; renderPanel(); setTimeout(() => { try { $("eNome").focus(); } catch {} }, 30); } }, svgPen()), el("button", { type: "button", class: "item-del", "aria-label": "Excluir a conta " + b.nome, title: "Excluir conta", onclick: () => { confirmBol = confirmBol === b.id ? null : b.id; renderPanel(); } }, svgX()));
         const out = [line];
         if (confirmBol === b.id) out.push(el("div", { class: "mov mov-actions" }, el("div", { class: "confirm", style: "flex:1 1 100%" },
-          el("p", { text: "Excluir a conta " + b.nome + "?" + (b.repete ? " Ela não volta mais nos próximos meses." : "") + (b.movId ? " O pagamento já lançado continua no extrato." : "") }),
+          el("p", { text: "Excluir a conta " + b.nome + "?" + (b.repete ? " Ela não volta mais nos próximos meses." : "") + (b.movId ? " O valor pago também sai do extrato e do gráfico." : "") }),
           el("button", { type: "button", class: "danger", text: "Sim, excluir", onclick: async () => { confirmBol = null; openBol = null; await deleteBoleto(b); pushChat("santos", "Excluí a conta " + b.nome.toLowerCase() + ". Se foi sem querer, diga: desfaz."); } }),
           el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { confirmBol = null; renderPanel(); } }))));
         if (!open_) return out;
@@ -3226,6 +3230,14 @@ window.__startSantos = () => {
   setTab(tab);
   render();
 
+  // valores de contas fixas que ficaram no extrato depois de a conta ser excluída
+  let soltosFeito = false;
+  async function limparSoltos() {
+    if (soltosFeito) return; soltosFeito = true;
+    const usados = new Set(boletos().map((b) => b.movId).filter(Boolean));
+    const velho = Date.now() - 2 * 60000;
+    for (const [k, d] of Object.entries(privDocs || docs)) if (d && d.kind === "mov" && d.categoria === "Contas fixas" && !usados.has(k) && (d.criado || d.em || 0) < velho) await del(k);
+  }
   async function boot() {
     const c = window.claude;
     if (!c || typeof c.use !== "function") { toastStatus("Modo de teste: os dados ficam só neste aparelho."); runSeeds(); return; }
@@ -3261,7 +3273,7 @@ window.__startSantos = () => {
           for (const d of snap.docs) next[d.id] = d.data();
           privDocs = next; mergeDocs();
           conectarLista(); conectarAbas();
-          if (!snap.metadata.fromCache) { clearTimeout(timer); toastStatus(""); setTimeout(runSeeds, 0); }
+          if (!snap.metadata.fromCache) { clearTimeout(timer); toastStatus(""); setTimeout(runSeeds, 0); setTimeout(limparSoltos, 1500); }
           if (first) {
             first = false;
             // leva para a nuvem o que foi anotado antes neste aparelho
