@@ -577,6 +577,7 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
 .fix .fix-l.nome { flex: 1 1 100%; }
 .fix .fix-l input { width: 100%; }
 .fix button { padding: 9px 18px; font-size: 14px; }
+.add-in.add-out { color: var(--out); border-color: rgba(242, 101, 91, .5); background: rgba(242, 101, 91, .10); }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -966,9 +967,10 @@ window.__startSantos = () => {
   function guessDesc(raw, t, v) {
     // pega o que vem depois do valor: "no mercado", "com uber", "de salário"
     let rest = v ? t.slice(v.end) : t;
-    rest = rest.replace(/^\s*(reais|real|conto|contos)\b/, "");
-    const m = rest.match(/\b(no|na|nos|nas|num|numa|com|em|de|do|da|pro|pra|para|pelo|pela)\s+(.+)/);
-    let d = m ? m[2] : "";
+    rest = rest.replace(/^\s*(reais|real|conto|contos)\b/, "").replace(/^\s*(hoje|ontem|anteontem|agora)\b/, "").trim();
+    rest = rest.replace(/\s+e\s+\d.*$/, "");
+    const m = rest.match(/^(?:.*?\s)??(no|na|nos|nas|num|numa|com|em|de|do|da|pro|pra|para|pelo|pela)\s+(.+)/);
+    let d = m && /^(no|na|nos|nas|num|numa|com|em|de|do|da|pro|pra|para|pelo|pela)\s/.test(rest) ? m[2] : rest && !/^(no|na|nos|nas|num|numa|com|em|de|do|da|pro|pra|para|pelo|pela)$/.test(rest) && rest.split(" ").length <= 6 ? rest : m ? m[2] : "";
     if (!d && v) {
       d = t.slice(0, v.start).replace(/^.*?\b(gastei|gastou|paguei|comprei|comprou|coloquei|coloca|colocar|adiciona|adicionar|lanca|lancar|anota|anotar|recebi|ganhei|vendi|gasto|despesa|entrada)\b/, "").replace(/\b(de|do|da|com|no|na|em|um|uma|o|a|por)\s*$/, "").trim();
     }
@@ -1498,7 +1500,7 @@ window.__startSantos = () => {
     if (!alvo) return null;
     // tira da frase o nome da lista
     let x = t;
-    if (explicito) for (const k of chavesAba(alvo)) x = x.replace(new RegExp("\\b(?:na|da|pra|para|a|no|do)?\\s*(?:aba\\s+)?(?:lista\\s+)?(?:de\\s+compras\\s+)?(?:da|de|do)?\\s*" + k + "\\b"), " ");
+    if (explicito) for (const k of norm(alvo.nome).split(" ").filter((w) => w.length >= 3)) x = x.replace(new RegExp("\\b(?:(?:na|nas|no|nos|da|das|do|dos|pra|para|de|em|a)\\s+)?(?:aba\\s+)?(?:lista\\s+)?(?:(?:de|da|do)\\s+)?" + k + "\\b"), " ");
     x = x.replace(/\b(na|a|da|pra|para|minha|nossa)?\s*(aba\s+)?lista( de compras)?\b/g, " ").replace(/\b(por favor|pfv)\b/g, " ").replace(/\s+/g, " ").trim();
     if (alvo.tipo === "lembretes") {
       if (/\b(na|da|pra|para a|dentro da)\s+aba\b/.test(t)) return null;
@@ -1908,8 +1910,10 @@ window.__startSantos = () => {
     // ----- dinheiro -----
     if (v) {
       if (SET_V.test(t) && !OUT_V.test(t) && !IN_V.test(t)) {
-        await setCarteira(v.v);
-        return { text: "Anotado: você tem " + fmt(v.v) + " na carteira agora.", spoken: "Anotado. Você tem " + fmtSpoken(v.v) + " na carteira agora." };
+        const afC = abaFalada(t), abaC = afC ? afC.aba : curAba();
+        await setCarteira(v.v, abaC);
+        const ondeC = abaC ? " na carteira da aba " + abaNome(abaC) : " na carteira de casa";
+        return { text: "Anotado: você tem " + fmt(v.v) + ondeC + " agora.", spoken: "Anotado. Você tem " + fmtSpoken(v.v) + ondeC + " agora." };
       }
       // 1) verbos claros  2) palavras claras  3) caixa/carteira  4) contexto  5) categoria de gasto
       const REAL_OUT = /\b(gastei|gastou|gastamos|paguei|pagou|pagamos|comprei|comprou|compramos|torrei|perdi|transferi|mandei|emprestei|doei|saquei|tirei|retirei)\b/;
@@ -1964,6 +1968,10 @@ window.__startSantos = () => {
       const nome = norm(a.nome), chaves = nome.split(" ").filter((w) => w.length >= 4 && !ABA_GEN.has(w));
       for (const k of [nome, ...chaves]) { const m = t.match(new RegExp("\\b" + prep + "(?:despesas\\s+(?:da\\s+|de\\s+)?)?" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b")); if (m) return { aba: a.id, trecho: m[0] }; }
     }
+    for (const a of customTabs().filter((x) => (x.tipo || "financeiro") === "financeiro")) {
+      const nome = norm(a.nome), chaves = nome.split(" ").filter((w) => w.length >= 4 && !ABA_GEN.has(w));
+      for (const k of [nome, ...chaves]) { const m = t.match(new RegExp("\\b(?:(?:na|da|do|pra|pro|para|de|no|em|nas|nos)\\s+)?(?:(?:aba|despesas?|entradas?|gastos?|contas?|carteira|caixa)\\s+)?(?:(?:da|de|do)\\s+)?" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b")); if (m) return { aba: a.id, trecho: m[0] }; }
+    }
     const mc = t.match(/\b(?:(?:na|da|de|do|pra|para|em|nas|nos)\s+)?(?:aba\s+)?(?:minhas contas|contas da casa|contas de casa|despesas?\s+(?:de\s+|da\s+)?casa|gastos?\s+(?:de\s+|da\s+)?casa)\b/) || t.match(/\b(?:na|da|de|pra|para|em)\s+(?:aba\s+)?casa\b/);
     if (mc) return { aba: null, trecho: mc[0] };
     return null;
@@ -1974,7 +1982,7 @@ window.__startSantos = () => {
     const aba = af ? af.aba : curAba();
     const t2 = af ? (t.replace(af.trecho, " ").replace(/\s+/g, " ").trim()) : t;
     const categoria = guessCat(t2, tipo);
-    let descricao = guessDesc(raw, t2, v) || categoria;
+    let descricao = guessDesc(raw, t2, af ? (findValue(t2) || null) : v) || categoria;
     if (af) { const tira = norm(af.trecho).split(" ").filter((w) => w.length >= 4 && !ABA_GEN.has(w)); for (const w of tira) descricao = descricao.replace(new RegExp("\\s*\\b(?:na|da|do|pra|pro|para|de|no)?\\s*(?:aba\\s+)?(?:despesas\\s+)?" + w + "\\b", "i"), "").trim(); if (!descricao) descricao = categoria; }
     const em = whenFrom(t2);
     await addMov(tipo, valor, categoria, descricao, em, aba);
@@ -2175,7 +2183,7 @@ window.__startSantos = () => {
 
   /* ---------- telas ---------- */
   let tab = lsGet("santos-aba", "inicio");
-  let openMov = null, openBol = null, bolFormOpen = false, confirmBol = null, editNota = null, showOldPaid = false, exportTxt = null, importObj = null, importConfirm = null, importOpen = false, shareEntrar = false, shareConfirm = false, renaming = null, newTabTipo = "financeiro", selDay = null, calMonth = null, entFormOpen = null, cartEdit = null, agendaAll = false, evFormOpen = null, confirmEv = null, showPastEv = false;
+  let openMov = null, openBol = null, bolFormOpen = false, confirmBol = null, editNota = null, showOldPaid = false, exportTxt = null, importObj = null, importConfirm = null, importOpen = false, shareEntrar = false, shareConfirm = false, renaming = null, newTabTipo = "financeiro", selDay = null, calMonth = null, entFormOpen = null, saiFormOpen = null, cartEdit = null, agendaAll = false, evFormOpen = null, confirmEv = null, showPastEv = false;
   const subView = {};
   let confirmDel = null;
   function setTabKeep() { renderPanel(); }
@@ -2726,9 +2734,32 @@ window.__startSantos = () => {
     } else {
       p.append(el("button", { type: "button", class: "add-in", id: "novaEntrada", text: "+ Nova entrada", onclick: () => { entFormOpen = ABA || "casa"; renderPanel(); setTimeout(() => { try { $("enDesc").focus(); } catch {} }, 30); } }));
     }
+    if (saiFormOpen === (ABA || "casa")) {
+      p.append(el("form", { class: "bform", onsubmit: async (e) => {
+        e.preventDefault();
+        const desc = $("saDesc").value.trim(); const vv = findValue(norm($("saValor").value).replace(/^r\$\s*/, "")); const dt = $("saData").value;
+        if (!vv || !(vv.v > 0)) { $("saValor").focus(); return; }
+        const em = dt ? dateOf(dt).getTime() + 12 * 3600000 : Date.now();
+        await addMov("saida", vv.v, guessCat(norm(desc), "saida"), cap(desc) || "Gasto", em, ABA);
+        saiFormOpen = null; renderPanel();
+        showToast("Anotei o gasto de " + fmt(vv.v) + (desc ? " (" + desc + ")" : "") + ". Na carteira" + (ABA ? " da aba " + abaNome(ABA) : " de casa") + ": " + fmt(saldo(ABA)) + ".");
+      } },
+        el("p", { class: "edit-title", text: "Nova saída (gasto)" }),
+        el("label", { class: "full" }, "Com o quê", el("input", { id: "saDesc", type: "text", placeholder: ABA ? "Ex.: Material de limpeza, Manutenção" : "Ex.: Mercado, Farmácia, Gasolina" })),
+        el("label", {}, "Valor", el("input", { id: "saValor", type: "text", inputmode: "decimal", placeholder: "0,00" })),
+        el("label", {}, "Data", el("input", { id: "saData", type: "date", value: isoOf(today0()) })),
+        el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { saiFormOpen = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar saída" }))));
+    } else {
+      p.append(el("button", { type: "button", class: "add-in add-out", id: "novaSaida", text: "− Nova saída", onclick: () => { saiFormOpen = ABA || "casa"; entFormOpen = null; renderPanel(); setTimeout(() => { try { $("saDesc").focus(); } catch {} }, 30); } }));
+    }
     if (ent.length) {
       p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Entradas de " + ymLabel(selMonth) }), el("span", { class: "mov-sub", text: "Toque para corrigir ou apagar" })));
       p.append(movList(ent));
+    }
+    const saiAv = sai.filter((m) => !ehFixa(m));
+    if (saiAv.length) {
+      p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Saídas de " + ymLabel(selMonth) }), el("span", { class: "mov-sub", text: "Toque para corrigir ou apagar" })));
+      p.append(movList(saiAv));
     }
   }
   function movList(list) {
