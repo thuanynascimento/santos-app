@@ -1577,6 +1577,14 @@ window.__startSantos = () => {
           setTab(a.id);
           return { text: "Anotei uma entrada de " + fmt(vv.v) + " na aba " + a.nome + "." };
         }
+        if (tipoOf(a.id) === "financeiro" && /\b(gastei|gasto de|comprei|torrei|saiu|sairam)\b/.test(m[1]) && findValue(m[1])) {
+          const resto = m[2].replace(norm(a.nome), " ").replace(/^\s*(em|de|do|da|no|na|com)\s+/, " ").trim();
+          const frase = (m[1] + (resto && resto !== norm(m[2]) ? " em " + resto : "")).replace(/\s+/g, " ").trim();
+          const vv = findValue(frase);
+          const desc = guessDesc(frase, frase, vv) || guessCat(frase, "saida");
+          await addMov("saida", vv.v, guessCat(frase, "saida"), desc, whenFrom(frase), a.id);
+          return { text: "Anotei um gasto de " + fmt(vv.v) + " (" + desc.toLowerCase() + ") na aba " + a.nome + ". Na carteira da aba: " + fmt(saldo(a.id)) + "." };
+        }
         if (a && !a.builtin && tipoOf(a.id) === "lembretes" && !/\b(tira|tirar|remove|remover|apaga|apagar|exclui|excluir)\b/.test(m[1])) {
           const hr2 = parseHora(m[1]), due2 = parseDue(m[1]), lb2 = parseLemb(m[1]);
           let x2 = m[1];
@@ -1849,19 +1857,36 @@ window.__startSantos = () => {
     return { text: "Não entendi bem. Tente assim:\n• gastei 30 no almoço\n• recebi 2 mil de salário\n• tenho 300 na carteira\n• coloca arroz na lista" };
   }
 
+  // aba citada na frase: "pra <aba>", "da <aba>", "de casa" -> cada carteira no seu lugar
+  const ABA_GEN = new Set(["despesas", "despesa", "contas", "conta", "gastos", "gasto", "minhas", "meus", "minha", "meu", "aba", "de", "da", "do", "das", "dos", "e"]);
+  function abaFalada(t) {
+    const prep = "(?:na|da|do|pra|pro|para|para a|pra a|de|no)\\s+(?:aba\\s+)?(?:de\\s+|da\\s+|do\\s+)?";
+    for (const a of customTabs().filter((x) => (x.tipo || "financeiro") === "financeiro")) {
+      const nome = norm(a.nome), chaves = nome.split(" ").filter((w) => w.length >= 4 && !ABA_GEN.has(w));
+      for (const k of [nome, ...chaves]) { const m = t.match(new RegExp("\\b" + prep + "(?:despesas\\s+(?:da\\s+|de\\s+)?)?" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b")); if (m) return { aba: a.id, trecho: m[0] }; }
+    }
+    const mc = t.match(/\b(?:na|da|de|pra|para|em)\s+(?:aba\s+)?(?:minhas contas|casa|contas da casa|despesas de casa|despesas da casa)\b/);
+    if (mc) return { aba: null, trecho: mc[0] };
+    return null;
+  }
   async function registra(tipo, valor, t, raw, v) {
     if (!(valor > 0)) return { text: "Não entendi o valor. Repete com o número, por exemplo: 45 reais." };
-    const categoria = guessCat(t, tipo);
-    const descricao = guessDesc(raw, t, v) || categoria;
-    const em = whenFrom(t);
-    await addMov(tipo, valor, categoria, descricao, em);
+    const af = abaFalada(t);
+    const aba = af ? af.aba : curAba();
+    const t2 = af ? (t.replace(af.trecho, " ").replace(/\s+/g, " ").trim()) : t;
+    const categoria = guessCat(t2, tipo);
+    let descricao = guessDesc(raw, t2, v) || categoria;
+    if (af) { const tira = norm(af.trecho).split(" ").filter((w) => w.length >= 4 && !ABA_GEN.has(w)); for (const w of tira) descricao = descricao.replace(new RegExp("\\s*\\b(?:na|da|do|pra|pro|para|de|no)?\\s*(?:aba\\s+)?(?:despesas\\s+)?" + w + "\\b", "i"), "").trim(); if (!descricao) descricao = categoria; }
+    const em = whenFrom(t2);
+    await addMov(tipo, valor, categoria, descricao, em, aba);
     const quando = /\bontem\b/.test(t) ? " ontem" : /\banteontem\b/.test(t) ? " anteontem" : "";
-    const s = saldo(curAba());
+    const s = saldo(aba);
+    const ondeTxt = aba !== curAba() ? " (aba " + abaNome(aba) + ")" : "";
     if (tipo === "saida") {
-      const txt = "Anotei um gasto de " + fmt(valor) + quando + " em " + categoria.toLowerCase() + (descricao !== categoria ? " (" + descricao.toLowerCase() + ")" : "") + ". Na carteira: " + fmt(s) + ".";
+      const txt = "Anotei um gasto de " + fmt(valor) + quando + " em " + categoria.toLowerCase() + (descricao !== categoria ? " (" + descricao.toLowerCase() + ")" : "") + ondeTxt + ". Na carteira" + (aba ? " da aba " + abaNome(aba) : " de casa") + ": " + fmt(s) + ".";
       return { text: txt, spoken: "Anotei um gasto de " + fmtSpoken(valor) + " em " + categoria.toLowerCase() + ". Agora você tem " + fmtSpoken(s) + "." };
     }
-    return { text: "Anotei uma entrada de " + fmt(valor) + quando + (descricao !== categoria ? " (" + descricao.toLowerCase() + ")" : "") + ". Na carteira: " + fmt(s) + ".", spoken: "Anotei uma entrada de " + fmtSpoken(valor) + ". Agora você tem " + fmtSpoken(s) + "." };
+    return { text: "Anotei uma entrada de " + fmt(valor) + quando + (descricao !== categoria ? " (" + descricao.toLowerCase() + ")" : "") + ondeTxt + ". Na carteira" + (aba ? " da aba " + abaNome(aba) : " de casa") + ": " + fmt(s) + ".", spoken: "Anotei uma entrada de " + fmtSpoken(valor) + ". Agora você tem " + fmtSpoken(s) + "." };
   }
 
   const HELP = "Eu anoto seu dinheiro e sua lista de mercado. Pode falar assim:\n• Gastei 45 no mercado\n• Recebi 2 mil de salário\n• Tenho 300 reais na carteira\n• Quanto gastei esse mês?\n• Coloca arroz e café na lista\n• O que tem na lista?\n• Boleto da luz de 150 vence dia 10\n• Quais boletos tenho que pagar?\n• Paguei o boleto da luz\n• Cria uma aba viagem\n• Coloca passagem 800 na aba viagem\n• Corrige a pizzaria para 250\n• Apaga o gasto da pizzaria\n• Desfaz (apaga o último)";
@@ -2797,15 +2822,15 @@ window.__startSantos = () => {
   }
 
   /* ---------- desempenho: entradas x saídas por mês ---------- */
-  let desAba = "tudo", desSel = null;
+  let desAba = "casa", desSel = null;
   const BRL0 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
   const fmtInteiro = (v) => valsHidden() ? "R$ ••••" : BRL0.format(v || 0);
   const fmtCurto = (v) => valsHidden() ? "••" : v >= 1000 ? "R$ " + (v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: v >= 10000 ? 0 : 1 }) + " mil" : "R$ " + Math.round(v);
   function desempenhoCard() {
     const abasFin = customTabs().filter((a) => (a.tipo || "financeiro") === "financeiro");
-    const opcoes = [["tudo", "Tudo"], ["casa", "Casa"], ...abasFin.map((a) => [a.id, a.nome])];
-    if (!opcoes.some(([k]) => k === desAba)) desAba = "tudo";
-    const pega = (m) => desAba === "tudo" ? true : desAba === "casa" ? !m.aba : m.aba === desAba;
+    const opcoes = [["casa", "Casa"], ...abasFin.map((a) => [a.id, a.nome])];
+    if (!opcoes.some(([k]) => k === desAba)) desAba = "casa";
+    const pega = (m) => desAba === "casa" ? !m.aba : m.aba === desAba;
     const ms = movs().filter(pega);
     const atual = ymNow();
     const meses = []; { const [y, m] = atual.split("-").map(Number); for (let i = 5; i >= 0; i--) { const d = new Date(y, m - 1 - i, 1); meses.push(ymOf(d.getTime())); } }
@@ -2817,7 +2842,7 @@ window.__startSantos = () => {
     const topo = passo * Math.ceil(max / passo);
     const card = el("div", { class: "des" });
     card.append(el("div", { class: "des-head" }, el("h2", { class: "section-title", text: "Desempenho" }),
-      opcoes.length > 2 ? el("div", { class: "des-filtro", role: "group", "aria-label": "Mostrar" }, opcoes.map(([k, n]) => el("button", { type: "button", class: "des-chip", "aria-pressed": String(desAba === k), text: n, onclick: () => { desAba = k; renderPanel(); } }))) : null));
+      opcoes.length > 1 ? el("div", { class: "des-filtro", role: "group", "aria-label": "Mostrar" }, opcoes.map(([k, n]) => el("button", { type: "button", class: "des-chip", "aria-pressed": String(desAba === k), text: n, onclick: () => { desAba = k; renderPanel(); } }))) : null));
     card.append(el("div", { class: "des-tot" },
       el("div", {}, el("span", { class: "label" }, el("i", { class: "des-sw ent" }), "Entrou"), el("b", { class: "num", text: fmtInteiro(sel.ent) })),
       el("div", {}, el("span", { class: "label" }, el("i", { class: "des-sw sai" }), "Saiu"), el("b", { class: "num", text: fmtInteiro(sel.sai) })),
