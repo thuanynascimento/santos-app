@@ -1342,13 +1342,19 @@ window.__startSantos = () => {
   const cartId = (aba) => aba ? "carteira-" + aba : "carteira";
   const carteira = (aba) => docs[cartId(aba || null)] || null;
   const curAba = () => (isCustom(tab) && tipoOf(tab) === "financeiro" ? tab : null);
-  function saldo(aba) {
+  // carteira = ajuste (opcional) + todas as entradas - todas as saídas da aba.
+  // Apagar ou corrigir qualquer registro muda a carteira na hora.
+  const somaMovs = (aba, ate) => { let s = 0; for (const m of movs()) if ((m.aba || null) === aba && (ate == null || m.criado <= ate)) s += m.tipo === "entrada" ? m.valor : -m.valor; return s; };
+  function ajusteCarteira(aba) {
     aba = aba || null;
     const c = carteira(aba);
-    const base = c ? c.valor : 0, since = c ? c.criado : 0;
-    let s = base;
-    for (const m of movs()) if ((m.aba || null) === aba && m.criado > since) s += m.tipo === "entrada" ? m.valor : -m.valor;
-    return s;
+    if (!c) return 0;
+    if (c.base != null) return c.base;
+    return Math.round((c.valor - somaMovs(aba, c.criado)) * 100) / 100; // carteiras antigas
+  }
+  function saldo(aba) {
+    aba = aba || null;
+    return Math.round((ajusteCarteira(aba) + somaMovs(aba)) * 100) / 100;
   }
   function range(periodo) {
     const now = new Date(), a = new Date(now);
@@ -1422,7 +1428,14 @@ window.__startSantos = () => {
   async function setCarteira(valor, aba) {
     const id = cartId(aba === undefined ? curAba() : aba);
     undoStack.push({ kind: "restore", id, prev: docs[id] ? { ...docs[id] } : null });
-    await put(id, { kind: "carteira", valor: Math.round(valor * 100) / 100, criado: Date.now() });
+    const a0 = aba === undefined ? curAba() : (aba || null);
+    await put(id, { kind: "carteira", valor: Math.round(valor * 100) / 100, base: Math.round((valor - somaMovs(a0)) * 100) / 100, criado: Date.now() });
+  }
+  async function tirarAjuste(aba) {
+    const id = cartId(aba || null);
+    if (!docs[id]) return;
+    undoStack.push({ kind: "restore", id, prev: { ...docs[id] } });
+    await del(id);
   }
   async function addItems(names) {
     const ids = [];
@@ -2694,12 +2707,13 @@ window.__startSantos = () => {
       el("div", { class: "wal-head" }, el("div", { class: "label", text: "Na carteira" + (ABA ? " · " + abaNome(ABA) : " · casa") }), eyeBtn("eye-btn")),
       el("div", {},
         el("div", { class: "balance num" + (sd < 0 ? " neg" : ""), text: fmt(sd) }),
-        el("div", { class: "balance-note", text: cw ? "Desde " + fmt(cw.valor) + " em " + new Date(cw.criado).toLocaleDateString("pt-BR") + ", com as entradas e gastos desta aba." : "Diga quanto tem agora, ou toque em Ajustar." })));
+        el("div", { class: "balance-note", text: cw ? "Entradas menos saídas desta aba" + (ajusteCarteira(ABA) ? ", com ajuste de " + (ajusteCarteira(ABA) < 0 ? "− " : "") + fmt(Math.abs(ajusteCarteira(ABA))) + " (feito em " + new Date(cw.criado).toLocaleDateString("pt-BR") + ")" : "") + "." : "Entradas menos saídas desta aba. Se tiver outro valor de verdade, toque em Ajustar." })));
     if (cartEdit === (ABA || "casa")) {
       wal.append(el("form", { class: "shop-add", onsubmit: async (e) => { e.preventDefault(); const vv = findValue(norm($("cartInput").value).replace(/^r\$\s*/, "")); if (!vv) { $("cartInput").focus(); return; } await setCarteira(vv.v, ABA); cartEdit = null; renderPanel(); showToast("Carteira " + (ABA ? "da aba " + abaNome(ABA) : "da casa") + " ajustada para " + fmt(vv.v) + "."); } },
         el("input", { id: "cartInput", type: "text", inputmode: "decimal", placeholder: "Valor atual", "aria-label": "Valor na carteira", onkeydown: (e) => { if (e.key === "Escape") { cartEdit = null; renderPanel(); } } }),
         el("button", { type: "submit", text: "Salvar" }),
         el("button", { type: "button", class: "cart-x", "aria-label": "Fechar sem ajustar", title: "Fechar", onclick: () => { cartEdit = null; renderPanel(); } }, svgX())));
+      if (cw) wal.append(el("button", { type: "button", class: "link-btn", style: "align-self:flex-start;position:relative;z-index:1", text: "Tirar o ajuste (carteira = só entradas menos saídas)", onclick: async () => { await tirarAjuste(ABA); cartEdit = null; renderPanel(); showToast("Pronto: a carteira " + (ABA ? "da aba " + abaNome(ABA) : "de casa") + " agora é só entradas menos saídas: " + fmt(saldo(ABA)) + ". Se foi sem querer, diga: desfaz."); } }));
     }
     wal.append(el("div", { class: "wal-foot" },
       cartEdit === (ABA || "casa") ? el("span") : el("button", { type: "button", class: "link-btn", text: "Ajustar valor da carteira", onclick: () => { cartEdit = ABA || "casa"; renderPanel(); setTimeout(() => { try { $("cartInput").focus(); } catch {} }, 30); } }),
@@ -3386,7 +3400,7 @@ window.__startSantos = () => {
     const s = saldo(), c = carteira();
     $("balance").textContent = fmt(s);
     $("balance").classList.toggle("neg", s < 0);
-    $("balanceNote").textContent = c ? "Atualizado a partir de " + fmt(c.valor) + " em " + new Date(c.criado).toLocaleDateString("pt-BR") + ", com os registros seguintes." : (movs().length ? "Diga quanto tem na carteira para o saldo ficar certinho." : "Diga quanto você tem agora para começar.");
+    $("balanceNote").textContent = c ? "Entradas menos saídas, com ajuste feito em " + new Date(c.criado).toLocaleDateString("pt-BR") + "." : (movs().length ? "Diga quanto tem na carteira para o saldo ficar certinho." : "Diga quanto você tem agora para começar.");
     $("mLabel").textContent = cap(ymLabel(selMonth, true));
     $("mNext").disabled = selMonth >= ymNow();
     $("monthInLabel").textContent = "Entradas";
@@ -3418,6 +3432,14 @@ window.__startSantos = () => {
     const usados = new Set(boletos().map((b) => b.movId).filter(Boolean));
     const velho = Date.now() - 2 * 60000;
     for (const [k, d] of Object.entries(privDocs || docs)) if (d && d.kind === "mov" && d.categoria === "Contas fixas" && !usados.has(k) && (d.criado || d.em || 0) < velho) await del(k);
+  }
+  // carteiras ajustadas no jeito antigo viram "ajuste + entradas - saídas" (o valor mostrado não muda agora)
+  async function fixarCarteiras() {
+    for (const [k, d] of Object.entries(privDocs || docs)) {
+      if (!d || d.kind !== "carteira" || d.base != null) continue;
+      const aba = k === "carteira" ? null : k.replace(/^carteira-/, "");
+      await put(k, { ...d, base: Math.round((d.valor - somaMovs(aba, d.criado)) * 100) / 100 });
+    }
   }
   async function boot() {
     const c = window.claude;
@@ -3454,7 +3476,7 @@ window.__startSantos = () => {
           for (const d of snap.docs) next[d.id] = d.data();
           privDocs = next; mergeDocs();
           conectarLista(); conectarAbas();
-          if (!snap.metadata.fromCache) { clearTimeout(timer); toastStatus(""); setTimeout(runSeeds, 0); setTimeout(limparSoltos, 1500); }
+          if (!snap.metadata.fromCache) { clearTimeout(timer); toastStatus(""); setTimeout(runSeeds, 0); setTimeout(limparSoltos, 1500); setTimeout(fixarCarteiras, 1800); }
           if (first) {
             first = false;
             // leva para a nuvem o que foi anotado antes neste aparelho
