@@ -991,6 +991,8 @@ window.__startSantos = () => {
   const pad2 = (n) => String(n).padStart(2, "0");
   const isoOf = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
   const dateOf = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+  const horaAgora = () => { const d = new Date(); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); };
+  const quandoDe = (dataIso, hora) => { const d = dataIso ? dateOf(dataIso) : new Date(); const [h, mi] = (hora || horaAgora()).split(":").map(Number); d.setHours(h || 0, mi || 0, 0, 0); return d.getTime(); };
   const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
   const daysUntil = (iso) => Math.round((dateOf(iso) - today0()) / 86400000);
   const WEEKD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -2622,17 +2624,22 @@ window.__startSantos = () => {
       if (!v || !(v.v > 0)) { $("fixInput").focus(); return; }
       const nome = cap(($("fixNome").value || "").trim()) || m.descricao;
       const valor = Math.round(v.v * 100) / 100;
-      if (nome === m.descricao && Math.abs(valor - m.valor) < 0.005) { openMov = null; renderPanel(); return; }
+      const em = $("fixData").value ? quandoDe($("fixData").value, $("fixHora").value || "12:00") : m.em;
+      const mudouQuando = Math.abs(em - m.em) >= 60000;
+      if (nome === m.descricao && Math.abs(valor - m.valor) < 0.005 && !mudouQuando) { openMov = null; renderPanel(); return; }
       undoStack.push({ kind: "restore", id: m.id, prev: movBody(m) });
       openMov = null;
-      await put(m.id, { ...movBody(m), descricao: nome, valor });
+      await put(m.id, { ...movBody(m), descricao: nome, valor, em: mudouQuando ? em : m.em });
       const mud = [];
       if (nome !== m.descricao) mud.push("nome para " + nome);
+      if (mudouQuando) mud.push("data e hora para " + new Date(em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " às " + new Date(em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
       if (Math.abs(valor - m.valor) >= 0.005) mud.push("valor de " + fmt(m.valor) + " para " + fmt(valor));
       pushChat("santos", "Corrigi " + (m.tipo === "entrada" ? "a entrada" : "o gasto") + ": " + mud.join(" e ") + ".");
     } },
       el("label", { class: "fix-l nome" }, "Nome", el("input", { id: "fixNome", type: "text", value: m.descricao || "", maxlength: "60", "aria-label": "Nome do " + (m.tipo === "entrada" ? "entrada" : "gasto") })),
       el("label", { class: "fix-l" }, "Valor", el("input", { id: "fixInput", type: "text", inputmode: "decimal", value: m.valor.toFixed(2).replace(".", ","), "aria-label": "Valor certo" })),
+      el("label", { class: "fix-l" }, "Data", el("input", { id: "fixData", type: "date", value: isoOf(new Date(m.em)) })),
+      el("label", { class: "fix-l" }, "Hora", el("input", { id: "fixHora", type: "time", value: pad2(new Date(m.em).getHours()) + ":" + pad2(new Date(m.em).getMinutes()) })),
       el("button", { type: "submit", text: "Salvar" }));
     return [row, el("div", { class: "mov mov-actions" }, fix, el("button", { type: "button", class: "danger", text: "Apagar", onclick: async () => { undoStack.push({ kind: "restore", id: m.id, prev: { kind: "mov", tipo: m.tipo, valor: m.valor, categoria: m.categoria, descricao: m.descricao, em: m.em, criado: m.criado } }); openMov = null; await del(m.id); pushChat("santos", "Apaguei " + m.descricao.toLowerCase() + " (" + fmt(m.valor) + ")."); } }))];
   }
@@ -2733,9 +2740,9 @@ window.__startSantos = () => {
     if (entFormOpen === (ABA || "casa")) {
       p.append(el("form", { class: "bform", onsubmit: async (e) => {
         e.preventDefault();
-        const desc = $("enDesc").value.trim(); const vv = findValue(norm($("enValor").value).replace(/^r\$\s*/, "")); const dt = $("enData").value;
+        const desc = $("enDesc").value.trim(); const vv = findValue(norm($("enValor").value).replace(/^r\$\s*/, "")); const dt = $("enData").value, hr = $("enHora").value;
         if (!vv || !(vv.v > 0)) { $("enValor").focus(); return; }
-        const em = dt ? dateOf(dt).getTime() + 12 * 3600000 : Date.now();
+        const em = quandoDe(dt, hr);
         await addMov("entrada", vv.v, guessCat(norm(desc), "entrada"), cap(desc) || "Entrada", em, ABA);
         entFormOpen = null; renderPanel();
         showToast("Anotei a entrada de " + fmt(vv.v) + (desc ? " (" + desc + ")" : "") + ".");
@@ -2744,6 +2751,7 @@ window.__startSantos = () => {
         el("label", { class: "full" }, "De onde veio", el("input", { id: "enDesc", type: "text", placeholder: ABA ? "Ex.: Mensalidades, Aula particular" : "Ex.: Salário, Pix recebido" })),
         el("label", {}, "Valor", el("input", { id: "enValor", type: "text", inputmode: "decimal", placeholder: "0,00" })),
         el("label", {}, "Data", el("input", { id: "enData", type: "date", value: isoOf(today0()) })),
+        el("label", {}, "Hora", el("input", { id: "enHora", type: "time", value: horaAgora() })),
         el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { entFormOpen = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar entrada" }))));
     } else {
       p.append(el("button", { type: "button", class: "add-in", id: "novaEntrada", text: "+ Nova entrada", onclick: () => { entFormOpen = ABA || "casa"; renderPanel(); setTimeout(() => { try { $("enDesc").focus(); } catch {} }, 30); } }));
@@ -2751,9 +2759,9 @@ window.__startSantos = () => {
     if (saiFormOpen === (ABA || "casa")) {
       p.append(el("form", { class: "bform", onsubmit: async (e) => {
         e.preventDefault();
-        const desc = $("saDesc").value.trim(); const vv = findValue(norm($("saValor").value).replace(/^r\$\s*/, "")); const dt = $("saData").value;
+        const desc = $("saDesc").value.trim(); const vv = findValue(norm($("saValor").value).replace(/^r\$\s*/, "")); const dt = $("saData").value, hr = $("saHora").value;
         if (!vv || !(vv.v > 0)) { $("saValor").focus(); return; }
-        const em = dt ? dateOf(dt).getTime() + 12 * 3600000 : Date.now();
+        const em = quandoDe(dt, hr);
         await addMov("saida", vv.v, guessCat(norm(desc), "saida"), cap(desc) || "Gasto", em, ABA);
         saiFormOpen = null; renderPanel();
         showToast("Anotei o gasto de " + fmt(vv.v) + (desc ? " (" + desc + ")" : "") + ". Na carteira" + (ABA ? " da aba " + abaNome(ABA) : " de casa") + ": " + fmt(saldo(ABA)) + ".");
@@ -2762,6 +2770,7 @@ window.__startSantos = () => {
         el("label", { class: "full" }, "Com o quê", el("input", { id: "saDesc", type: "text", placeholder: ABA ? "Ex.: Material de limpeza, Manutenção" : "Ex.: Mercado, Farmácia, Gasolina" })),
         el("label", {}, "Valor", el("input", { id: "saValor", type: "text", inputmode: "decimal", placeholder: "0,00" })),
         el("label", {}, "Data", el("input", { id: "saData", type: "date", value: isoOf(today0()) })),
+        el("label", {}, "Hora", el("input", { id: "saHora", type: "time", value: horaAgora() })),
         el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { saiFormOpen = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar saída" }))));
     } else {
       p.append(el("button", { type: "button", class: "add-in add-out", id: "novaSaida", text: "− Nova saída", onclick: () => { saiFormOpen = ABA || "casa"; entFormOpen = null; renderPanel(); setTimeout(() => { try { $("saDesc").focus(); } catch {} }, 30); } }));
