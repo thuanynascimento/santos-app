@@ -3698,6 +3698,16 @@ window.__startSantos = () => {
       await del(k);
     }
   }
+  // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
+  let trabFeito = false;
+  async function criarAbaTrabalho() {
+    const ID = "aba-trabalho-2026-12";
+    if (trabFeito || !isDono || privDocs === null) return; trabFeito = true;
+    if ((config().seeds || []).includes(ID)) return;
+    if (!customTabs().some((a) => a.tipo === "clientes")) await createTab("Trabalho", "clientes");
+    const c = config();
+    await put("config", { kind: "config", hidden: c.hidden || [], abas: c.abas || [], seeds: [...new Set([...(c.seeds || []), ID])], nomes: c.nomes || {} });
+  }
   async function boot() {
     const c = window.claude;
     if (!c || typeof c.use !== "function") { toastStatus("Modo de teste: os dados ficam só neste aparelho."); runSeeds(); return; }
@@ -3733,7 +3743,7 @@ window.__startSantos = () => {
           for (const d of snap.docs) next[d.id] = d.data();
           privDocs = next; mergeDocs();
           conectarLista(); conectarAbas();
-          if (!snap.metadata.fromCache) { clearTimeout(timer); toastStatus(""); setTimeout(runSeeds, 0); setTimeout(limparSoltos, 1500); setTimeout(fixarCarteiras, 1800); }
+          if (!snap.metadata.fromCache) { clearTimeout(timer); toastStatus(""); setTimeout(runSeeds, 0); setTimeout(limparSoltos, 1500); setTimeout(fixarCarteiras, 1800); setTimeout(criarAbaTrabalho, 2200); }
           if (first) {
             first = false;
             // leva para a nuvem o que foi anotado antes neste aparelho
