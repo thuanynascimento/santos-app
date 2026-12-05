@@ -1542,6 +1542,11 @@ window.__startSantos = () => {
     const aberto = cliAberto[a.id] && lista.find((c) => c.id === cliAberto[a.id]);
     if (aberto) { renderCliente(p, a, aberto); return; }
     cliAberto[a.id] = null;
+    const recT = lista.reduce((x, c) => x + cliRecebido(c), 0), cusT = lista.reduce((x, c) => x + cliCusto(c), 0), cartT = Math.round((recT - cusT) * 100) / 100;
+    p.append(el("div", { class: "wallet tabwallet" },
+      el("div", { class: "wal-head" }, el("div", { class: "label", text: "Carteira do trabalho" }), eyeBtn("eye-btn")),
+      el("div", {}, el("div", { class: "balance num" + (cartT < 0 ? " neg" : ""), text: fmt(cartT) }),
+        el("div", { class: "balance-note", text: "Recebido dos clientes (" + fmt(recT) + ") menos os custos (" + fmt(cusT) + "). Fica só nesta aba." }))));
     if (lista.length) p.append(resumoClientes(lista));
     if (cliForm === a.id) {
       p.append(el("form", { class: "bform", onsubmit: async (e) => {
