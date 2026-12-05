@@ -31,6 +31,17 @@
   const sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   let sessao = null, status = { dono: false, liberado: false }, iniciado = false;
 
+  /* ---------- abas e listas compartilhadas: só quem tem o código ----------
+     Antes de ler ou gravar em listas/<código> ou abas/<código>, registra no servidor que esta pessoa
+     tem o código (função santos_entrar_codigo). As regras do banco só deixam ver o que foi registrado. */
+  const codigosOk = {};
+  function garantirCodigo(path) {
+    const m = /^(listas|abas)\/([^/]+)/.exec(path);
+    if (!m) return Promise.resolve();
+    const c = m[2];
+    if (!codigosOk[c]) codigosOk[c] = sb.rpc("santos_entrar_codigo", { codigo: c }).then(() => {}, () => {});
+    return codigosOk[c];
+  }
   /* ---------- armazenamento no formato que o app espera ---------- */
   function colecao(path) {
     return {
@@ -38,8 +49,8 @@
       doc(id) {
         return {
           id, path: path + "/" + id,
-          async set(data) { const { error } = await sb.from("docs").upsert({ path, id, data, updated_at: new Date().toISOString() }, { onConflict: "path,id" }); if (error) throw { code: "unavailable", message: error.message }; },
-          async delete() { const { error } = await sb.from("docs").delete().eq("path", path).eq("id", id); if (error) throw { code: "unavailable", message: error.message }; },
+          async set(data) { await garantirCodigo(path); const { error } = await sb.from("docs").upsert({ path, id, data, updated_at: new Date().toISOString() }, { onConflict: "path,id" }); if (error) throw { code: "unavailable", message: error.message }; },
+          async delete() { await garantirCodigo(path); const { error } = await sb.from("docs").delete().eq("path", path).eq("id", id); if (error) throw { code: "unavailable", message: error.message }; },
           collection(sub) { return colecao(path + "/" + id + "/" + sub); },
         };
       },
@@ -47,6 +58,7 @@
         let mapa = {}, vivo = true, pronto = false;
         const emitir = () => { if (vivo) next({ docs: Object.entries(mapa).map(([id, d]) => ({ id, exists: true, data: () => d, metadata: { fromCache: false } })), size: Object.keys(mapa).length, empty: !Object.keys(mapa).length, metadata: { fromCache: false, hasPendingWrites: false }, docChanges: () => [] }); };
         const carregar = async () => {
+          await garantirCodigo(path);
           const { data, error } = await sb.from("docs").select("id,data").eq("path", path);
           if (!vivo) return;
           if (error) { if (!pronto && onErr) onErr({ code: "unavailable", message: error.message }); return; }
