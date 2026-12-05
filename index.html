@@ -1664,11 +1664,15 @@ window.__startSantos = () => {
     }
   }
   // voz: "novo cliente Maria 3 mil", "recebi 500 da Maria", "custo de 80 de material na Maria", "quanto falta a Maria pagar"
+  const CLI_COMUNS = new Set(["loja", "dona", "seu", "senhor", "senhora", "cliente", "mercado", "casa", "farmacia", "padaria", "posto", "uber", "almoco", "igreja", "lanche", "luz", "agua", "internet", "aluguel", "carro", "salario", "escola", "trabalho"]);
   function acharCliente(t) {
     let best = null, bs = 0;
+    const naAbaCli = isCustom(tab) && tipoOf(tab) === "clientes", falouCliente = /\bclientes?\b/.test(t);
     for (const c of clientes()) {
-      const ws = norm(c.nome).split(" ").filter((w) => w.length >= 3 && !["loja", "dona", "seu", "senhor", "senhora", "cliente"].includes(w));
-      const sc = ws.filter((w) => new RegExp("\\b" + w + "\\b").test(t)).length;
+      const nomesAbas = new Set(customTabs().flatMap((x) => norm(x.nome).split(" ")));
+      const ws = norm(c.nome).split(" ").filter((w) => w.length >= 3 && !CLI_COMUNS.has(w) && !nomesAbas.has(w));
+      // fora da aba Trabalho, só vale se falar "cliente" ou o nome vier logo depois de da/do/de/na/no/com/pro/pra
+      const sc = ws.filter((w) => new RegExp("\\b" + w + "\\b").test(t) && (naAbaCli || falouCliente || new RegExp("\\b(da|do|de|na|no|com|pro|pra|para|a|o)\\s+" + w + "\\b").test(t))).length;
       if (sc > bs || (sc === bs && sc > 0 && isCustom(tab) && c.aba === tab)) { best = c; bs = sc; }
     }
     return bs ? best : null;
