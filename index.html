@@ -581,6 +581,13 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
 .cat-sel { font: inherit; font-size: 16px; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; text-transform: none; letter-spacing: 0; font-weight: 500; }
 .fix .cat-sel { border-radius: 999px; padding: 7px 12px; }
 .cat-sel option { color: #111; }
+.cli-res { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cli-res > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cli-res b { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cli-res .cli-lucro { grid-column: 1 / -1; }
+.cli-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cli-nome { margin: 0; font-size: 22px; font-weight: 700; }
+.due.pago-chip { background: rgba(76,195,138,.18); color: var(--in); }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -1268,6 +1275,7 @@ window.__startSantos = () => {
     financeiro: { nome: "Gastos e entradas", desc: "Contas a pagar, carteira, entradas e extrato", ic: "M4 8h16v11H4zM9 8V5h6v3M4 13h16" },
     lembretes: { nome: "Lembretes", desc: "Compromissos com data, hora e aviso", ic: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0" },
     lista: { nome: "Lista", desc: "Itens para marcar como feitos", ic: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" },
+    clientes: { nome: "Trabalho (clientes)", desc: "Clientes, valor fechado, pagamentos e custos", ic: "M4 8h16v11H4zM9 8V5h6v3M9 13h6" },
   };
   const tipoOf = (id) => { const a = customTabs().find((x) => x.id === id); return (a && a.tipo) || "financeiro"; };
   async function createTab(nome, tipo) {
@@ -1289,6 +1297,7 @@ window.__startSantos = () => {
     const prevBols = bols.map((b) => [b.id, b.kind === "evento" ? evBody(b) : { ...bolBody(b) }]);
     for (const n of its) await del(n.id);
     for (const b of bols) await del(b.id);
+    for (const [k, d] of Object.entries(docs)) if (d.kind === "cliente" && d.aba === id) { prevItems.push([k, JSON.parse(JSON.stringify(d))]); await del(k); }
     prevItems.push(...prevBols);
     await saveConfig({ hidden: c.hidden, abas: customTabs().filter((a) => a.id !== id) });
     undoStack.push({ kind: "fn", run: async () => { await saveConfig(prevCfg); for (const [nid, body] of prevItems) await put(nid, body); } });
@@ -1503,6 +1512,211 @@ window.__startSantos = () => {
   function joinPt(a) { return a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1]; }
   const PER_LABEL = { hoje: "hoje", ontem: "ontem", semana: "nesta semana", mes: "neste mês" };
 
+  /* ---------- aba Trabalho: clientes, valor fechado, pagamentos e custos ---------- */
+  const clientes = (aba) => Object.entries(docs).filter(([, d]) => d.kind === "cliente" && (!aba || d.aba === aba)).map(([id, d]) => ({ id, ...d })).sort((a, b) => a.criado - b.criado);
+  const somaLista = (l) => (l || []).reduce((x, i) => x + (i.valor || 0), 0);
+  const cliRecebido = (c) => Math.round(somaLista(c.pagamentos) * 100) / 100;
+  const cliCusto = (c) => Math.round(somaLista(c.custos) * 100) / 100;
+  const cliFalta = (c) => Math.max(0, Math.round(((c.valor || 0) - cliRecebido(c)) * 100) / 100);
+  function cliStatus(c) {
+    if (!(c.valor > 0)) return { txt: "Sem valor fechado", cls: "" };
+    if (cliFalta(c) <= 0.005) return { txt: "Pago", cls: "ok" };
+    if (c.vence && daysUntil(c.vence) < 0) return { txt: "Atrasado · falta " + fmt(cliFalta(c)), cls: "late" };
+    return { txt: "Falta " + fmt(cliFalta(c)) + (c.vence ? " · paga " + fmtDue(c.vence) : ""), cls: "soon" };
+  }
+  const cliBody = (c) => ({ kind: "cliente", aba: c.aba, nome: c.nome, valor: c.valor || 0, vence: c.vence || null, obs: c.obs || "", pagamentos: (c.pagamentos || []).map((x) => ({ ...x })), custos: (c.custos || []).map((x) => ({ ...x })), criado: c.criado });
+  async function salvaCliente(c, novo) { const prev = docs[c.id] ? JSON.parse(JSON.stringify(docs[c.id])) : null; undoStack.push(prev ? { kind: "restore", id: c.id, prev } : { kind: "del", ids: [c.id] }); await put(c.id, { ...cliBody(c), ...novo }); }
+  async function novoCliente(aba, nome, valor, vence) { const id = newId("c"); await put(id, { kind: "cliente", aba, nome: cap(nome).slice(0, 60), valor: Math.round((valor || 0) * 100) / 100, vence: vence || null, obs: "", pagamentos: [], custos: [], criado: Date.now() }); undoStack.push({ kind: "del", ids: [id] }); return id; }
+  const cliAberto = {}; let cliForm = null, cliEditar = null, cliPagForm = null, cliCustoForm = null, cliConfirmDel = null;
+  function resumoClientes(lista) {
+    const fech = lista.reduce((x, c) => x + (c.valor || 0), 0), rec = lista.reduce((x, c) => x + cliRecebido(c), 0), falta = lista.reduce((x, c) => x + cliFalta(c), 0), cus = lista.reduce((x, c) => x + cliCusto(c), 0);
+    return el("div", { class: "cli-res" },
+      el("div", {}, el("span", { class: "label", text: "Fechado" }), el("b", { class: "num", text: fmt(fech) })),
+      el("div", {}, el("span", { class: "label", text: "Recebido" }), el("b", { class: "num in", text: fmt(rec) })),
+      el("div", {}, el("span", { class: "label", text: "Falta receber" }), el("b", { class: "num " + (falta > 0 ? "out" : ""), text: fmt(falta) })),
+      el("div", {}, el("span", { class: "label", text: "Custos" }), el("b", { class: "num", text: fmt(cus) })),
+      el("div", { class: "cli-lucro" }, el("span", { class: "label", text: "Lucro (fechado − custos)" }), el("b", { class: "num " + (fech - cus < 0 ? "out" : "in"), text: fmt(fech - cus) })));
+  }
+  function renderClientesTab(p, a) {
+    const lista = clientes(a.id);
+    const aberto = cliAberto[a.id] && lista.find((c) => c.id === cliAberto[a.id]);
+    if (aberto) { renderCliente(p, a, aberto); return; }
+    cliAberto[a.id] = null;
+    if (lista.length) p.append(resumoClientes(lista));
+    if (cliForm === a.id) {
+      p.append(el("form", { class: "bform", onsubmit: async (e) => {
+        e.preventDefault();
+        const nome = $("cNome").value.trim(); if (!nome) { $("cNome").focus(); return; }
+        const vv = $("cValor").value.trim() ? findValue(norm($("cValor").value).replace(/^r\$\s*/, "")) : null;
+        const id = await novoCliente(a.id, nome, vv ? vv.v : 0, $("cVence").value || null);
+        cliForm = null; cliAberto[a.id] = id; renderPanel(); showToast("Cliente " + cap(nome) + " criado.");
+      } },
+        el("p", { class: "edit-title", text: "Novo cliente" }),
+        el("label", { class: "full" }, "Nome do cliente", el("input", { id: "cNome", type: "text", maxlength: "60", placeholder: "Ex.: Maria, Loja do João" })),
+        el("label", {}, "Valor fechado", el("input", { id: "cValor", type: "text", inputmode: "decimal", placeholder: "0,00" })),
+        el("label", {}, "Data de pagamento", el("input", { id: "cVence", type: "date" })),
+        el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { cliForm = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Criar cliente" }))));
+    } else p.append(el("button", { type: "button", class: "add-main", id: "novoCliente", text: "+ Novo cliente", onclick: () => { cliForm = a.id; renderPanel(); setTimeout(() => { try { $("cNome").focus(); } catch {} }, 30); } }));
+    if (!lista.length) { p.append(el("div", { class: "empty" }, el("p", { text: "Crie um cliente para anotar o valor fechado, a data de pagamento, o que já recebeu e os custos do trabalho. Por voz: \"novo cliente Maria 3 mil\"." }))); return; }
+    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Clientes" }), el("span", { class: "mov-sub", text: "Toque para abrir" })));
+    const ordem = lista.slice().sort((x, y) => { const r = (c) => (cliStatus(c).cls === "late" ? 0 : cliStatus(c).cls === "soon" ? 1 : cliStatus(c).cls === "ok" ? 3 : 2); return r(x) - r(y) || ((x.vence || "9999") < (y.vence || "9999") ? -1 : 1); });
+    const box = el("div", { class: "list" });
+    for (const c of ordem) {
+      const st = cliStatus(c);
+      box.append(el("div", { class: "bline" + (st.cls === "ok" ? " pago" : "") }, el("button", { type: "button", class: "mov", onclick: () => { cliAberto[a.id] = c.id; renderPanel(); try { window.scrollTo(0, 0); } catch {} } },
+        el("span", { class: "mov-ico " + (st.cls === "ok" ? "in" : "wallet-ico"), text: st.cls === "ok" ? "✓" : "$", "aria-hidden": "true" }),
+        el("span", { class: "mov-main" }, el("div", { class: "mov-desc", text: c.nome }), el("div", { class: "bol-sub" }, el("span", { class: "due " + (st.cls === "late" ? "late" : st.cls === "ok" ? "" : "soon"), text: st.txt }), cliCusto(c) ? el("span", { class: "mov-sub", text: " custos " + fmt(cliCusto(c)) }) : null)),
+        el("span", { class: "mov-val num" + (c.valor ? "" : " mov-sub") }, c.valor ? fmt(c.valor) : "Sem valor"))));
+    }
+    p.append(box);
+  }
+  function renderCliente(p, a, c) {
+    const st = cliStatus(c), rec = cliRecebido(c), cus = cliCusto(c), falta = cliFalta(c);
+    p.append(el("button", { type: "button", class: "link-btn", style: "align-self:flex-start;padding-left:0", text: "‹ Todos os clientes de " + a.nome, onclick: () => { cliAberto[a.id] = null; cliEditar = cliPagForm = cliCustoForm = cliConfirmDel = null; renderPanel(); } }));
+    p.append(el("div", { class: "cli-head" }, el("h2", { class: "cli-nome", text: c.nome }), el("span", { class: "due " + (st.cls === "late" ? "late" : st.cls === "ok" ? "pago-chip" : "soon"), text: st.txt })));
+    p.append(el("div", { class: "cli-res" },
+      el("div", {}, el("span", { class: "label", text: "Valor fechado" }), el("b", { class: "num", text: c.valor ? fmt(c.valor) : "—" })),
+      el("div", {}, el("span", { class: "label", text: "Data de pagamento" }), el("b", { text: c.vence ? fmtDue(c.vence) : "—" })),
+      el("div", {}, el("span", { class: "label", text: "Recebido" }), el("b", { class: "num in", text: fmt(rec) })),
+      el("div", {}, el("span", { class: "label", text: "Falta receber" }), el("b", { class: "num " + (falta > 0 ? "out" : "in"), text: falta > 0 ? fmt(falta) : "Nada" })),
+      el("div", {}, el("span", { class: "label", text: "Custos" }), el("b", { class: "num", text: fmt(cus) })),
+      el("div", {}, el("span", { class: "label", text: "Lucro" }), el("b", { class: "num " + ((c.valor || 0) - cus < 0 ? "out" : "in"), text: fmt((c.valor || 0) - cus) }))));
+    if (c.obs) p.append(el("p", { class: "mov-sub", style: "white-space:pre-line", text: c.obs }));
+    // pagamentos
+    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Pagamentos recebidos" })));
+    if (cliPagForm === c.id) {
+      p.append(el("form", { class: "bform", onsubmit: async (e) => {
+        e.preventDefault();
+        const vv = findValue(norm($("pgValor").value).replace(/^r\$\s*/, "")); if (!vv || !(vv.v > 0)) { $("pgValor").focus(); return; }
+        const em = quandoDe($("pgData").value, null);
+        await salvaCliente(c, { pagamentos: [...(c.pagamentos || []), { id: newId("pg"), valor: Math.round(vv.v * 100) / 100, em }] });
+        cliPagForm = null; renderPanel();
+        const c2 = { ...c, pagamentos: [...(c.pagamentos || []), { valor: vv.v }] };
+        showToast("Anotei o pagamento de " + fmt(vv.v) + " de " + c.nome + "." + (cliFalta(c2) > 0 ? " Falta " + fmt(cliFalta(c2)) + "." : " Pago tudo!"));
+      } },
+        el("p", { class: "edit-title", text: "Recebi um pagamento" }),
+        el("label", {}, "Valor recebido", el("input", { id: "pgValor", type: "text", inputmode: "decimal", value: falta > 0 ? falta.toFixed(2).replace(".", ",") : "", placeholder: "0,00" })),
+        el("label", {}, "Data", el("input", { id: "pgData", type: "date", value: isoOf(today0()) })),
+        el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { cliPagForm = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar pagamento" }))));
+    } else {
+      const bts = el("div", { class: "share-row" }, el("button", { type: "button", class: "add-in", style: "flex:1", text: "+ Recebi pagamento", onclick: () => { cliPagForm = c.id; cliCustoForm = null; renderPanel(); setTimeout(() => { try { $("pgValor").select(); } catch {} }, 30); } }));
+      if (falta > 0) bts.append(el("button", { type: "button", class: "btn", text: "Pagou tudo", onclick: async () => { await salvaCliente(c, { pagamentos: [...(c.pagamentos || []), { id: newId("pg"), valor: falta, em: Date.now() }] }); renderPanel(); showToast(c.nome + " pagou tudo (" + fmt(falta) + ")."); } }));
+      p.append(bts);
+    }
+    if ((c.pagamentos || []).length) {
+      const box = el("div", { class: "list" });
+      for (const pg of c.pagamentos.slice().sort((x, y) => y.em - x.em)) box.append(el("div", { class: "bline pago" }, el("div", { class: "mov" },
+        el("span", { class: "mov-ico in", text: "+", "aria-hidden": "true" }), el("span", { class: "mov-main" }, el("div", { class: "mov-desc", text: "Pagamento" }), el("div", { class: "mov-sub", text: new Date(pg.em).toLocaleDateString("pt-BR") })), el("span", { class: "mov-val num", text: fmt(pg.valor) })),
+        el("button", { type: "button", class: "item-del", "aria-label": "Apagar pagamento de " + fmt(pg.valor), onclick: async () => { await salvaCliente(c, { pagamentos: c.pagamentos.filter((x) => x !== pg) }); renderPanel(); showToast("Apaguei o pagamento de " + fmt(pg.valor) + ". Se foi sem querer, diga: desfaz."); } }, svgX())));
+      p.append(box);
+    } else p.append(el("p", { class: "mov-sub", text: "Nenhum pagamento anotado ainda." }));
+    // custos
+    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Custos deste cliente" }), cus ? el("span", { class: "mov-sub num", text: "Total " + fmt(cus) }) : null));
+    if (cliCustoForm === c.id) {
+      p.append(el("form", { class: "bform", onsubmit: async (e) => {
+        e.preventDefault();
+        const vv = findValue(norm($("ctValor").value).replace(/^r\$\s*/, "")); if (!vv || !(vv.v > 0)) { $("ctValor").focus(); return; }
+        const desc = cap($("ctDesc").value.trim()) || "Custo";
+        await salvaCliente(c, { custos: [...(c.custos || []), { id: newId("ct"), desc, valor: Math.round(vv.v * 100) / 100, em: quandoDe($("ctData").value, null) }] });
+        cliCustoForm = null; renderPanel(); showToast("Anotei o custo de " + fmt(vv.v) + " (" + desc.toLowerCase() + ") em " + c.nome + ".");
+      } },
+        el("p", { class: "edit-title", text: "Novo custo" }),
+        el("label", { class: "full" }, "Com o quê", el("input", { id: "ctDesc", type: "text", maxlength: "60", placeholder: "Ex.: Material, Gasolina, Ajudante" })),
+        el("label", {}, "Valor", el("input", { id: "ctValor", type: "text", inputmode: "decimal", placeholder: "0,00" })),
+        el("label", {}, "Data", el("input", { id: "ctData", type: "date", value: isoOf(today0()) })),
+        el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { cliCustoForm = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar custo" }))));
+    } else p.append(el("button", { type: "button", class: "add-in add-out", text: "+ Custo", onclick: () => { cliCustoForm = c.id; cliPagForm = null; renderPanel(); setTimeout(() => { try { $("ctDesc").focus(); } catch {} }, 30); } }));
+    if ((c.custos || []).length) {
+      const box = el("div", { class: "list" });
+      for (const ct of c.custos.slice().sort((x, y) => y.em - x.em)) box.append(el("div", { class: "bline" }, el("div", { class: "mov" },
+        el("span", { class: "mov-ico out", text: "−", "aria-hidden": "true" }), el("span", { class: "mov-main" }, el("div", { class: "mov-desc", text: ct.desc }), el("div", { class: "mov-sub", text: new Date(ct.em).toLocaleDateString("pt-BR") })), el("span", { class: "mov-val num out", text: fmt(ct.valor) })),
+        el("button", { type: "button", class: "item-del", "aria-label": "Apagar custo " + ct.desc, onclick: async () => { await salvaCliente(c, { custos: c.custos.filter((x) => x !== ct) }); renderPanel(); showToast("Apaguei o custo " + ct.desc.toLowerCase() + ". Se foi sem querer, diga: desfaz."); } }, svgX())));
+      p.append(box);
+    }
+    // editar / excluir
+    if (cliEditar === c.id) {
+      p.append(el("form", { class: "bform", onsubmit: async (e) => {
+        e.preventDefault();
+        const nome = $("ceNome").value.trim() || c.nome;
+        const vv = $("ceValor").value.trim() ? findValue(norm($("ceValor").value).replace(/^r\$\s*/, "")) : null;
+        await salvaCliente(c, { nome: cap(nome), valor: vv ? Math.round(vv.v * 100) / 100 : 0, vence: $("ceVence").value || null, obs: $("ceObs").value.trim() });
+        cliEditar = null; renderPanel(); showToast("Atualizei o cliente " + cap(nome) + ".");
+      } },
+        el("p", { class: "edit-title", text: "Editar cliente" }),
+        el("label", { class: "full" }, "Nome do cliente", el("input", { id: "ceNome", type: "text", maxlength: "60", value: c.nome })),
+        el("label", {}, "Valor fechado", el("input", { id: "ceValor", type: "text", inputmode: "decimal", value: c.valor ? c.valor.toFixed(2).replace(".", ",") : "", placeholder: "0,00" })),
+        el("label", {}, "Data de pagamento", el("input", { id: "ceVence", type: "date", value: c.vence || "" })),
+        el("label", { class: "full" }, "Anotações", (() => { const ta = el("textarea", { id: "ceObs", rows: "3", maxlength: "1000", placeholder: "Ex.: telefone, o que foi combinado" }); ta.value = c.obs || ""; return ta; })()),
+        el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { cliEditar = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar" }))));
+    } else if (cliConfirmDel === c.id) {
+      p.append(el("div", { class: "confirm" }, el("p", { text: "Excluir o cliente " + c.nome + " com os pagamentos e custos dele?" }),
+        el("button", { type: "button", class: "danger", text: "Sim, excluir", onclick: async () => { undoStack.push({ kind: "restore", id: c.id, prev: cliBody(c) }); await del(c.id); cliConfirmDel = null; cliAberto[a.id] = null; renderPanel(); showToast("Excluí o cliente " + c.nome + ". Se foi sem querer, diga: desfaz."); } }),
+        el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { cliConfirmDel = null; renderPanel(); } })));
+    } else {
+      p.append(el("div", { class: "share-row" },
+        el("button", { type: "button", class: "btn ghost", text: "Editar cliente", onclick: () => { cliEditar = c.id; renderPanel(); } }),
+        el("button", { type: "button", class: "link-btn", text: "Excluir cliente", onclick: () => { cliConfirmDel = c.id; renderPanel(); } })));
+    }
+  }
+  // voz: "novo cliente Maria 3 mil", "recebi 500 da Maria", "custo de 80 de material na Maria", "quanto falta a Maria pagar"
+  function acharCliente(t) {
+    let best = null, bs = 0;
+    for (const c of clientes()) {
+      const ws = norm(c.nome).split(" ").filter((w) => w.length >= 3 && !["loja", "dona", "seu", "senhor", "senhora", "cliente"].includes(w));
+      const sc = ws.filter((w) => new RegExp("\\b" + w + "\\b").test(t)).length;
+      if (sc > bs || (sc === bs && sc > 0 && isCustom(tab) && c.aba === tab)) { best = c; bs = sc; }
+    }
+    return bs ? best : null;
+  }
+  async function vozClientes(t) {
+    const abasCli = customTabs().filter((x) => x.tipo === "clientes");
+    if (!abasCli.length) return null;
+    const naAba = isCustom(tab) && tipoOf(tab) === "clientes";
+    const abaAlvo = naAba ? customTabs().find((x) => x.id === tab) : abasCli[0];
+    const m0 = t.match(/^(?:cria|criar|crie|novo|nova|adiciona|adicionar|coloca|cadastra|cadastrar)\s+(?:um\s+|uma\s+)?(?:novo\s+|nova\s+)?cliente\s+(.+)$/);
+    if (m0) {
+      let resto = m0[1]; const vv = findValue(resto); const due = parseDue(resto);
+      let nome = resto; for (const c of [vv, due].filter(Boolean).sort((x, y) => y.start - x.start)) nome = nome.slice(0, c.start) + " " + nome.slice(c.end);
+      nome = restore(nome.replace(/\b(fechou|fechado|fechei|por|de|valor|com|pagamento|paga|vai pagar|no|dia|reais)\b/g, " ").replace(/\s+/g, " ").trim());
+      if (!nome) return { text: "Qual o nome do cliente? Diga, por exemplo: novo cliente Maria 3 mil." };
+      const id = await novoCliente(abaAlvo.id, nome, vv ? vv.v : 0, due ? due.iso : null);
+      cliAberto[abaAlvo.id] = id; setTab(abaAlvo.id); renderPanel();
+      return { text: "Criei o cliente " + cap(nome) + (vv ? " com valor fechado de " + fmt(vv.v) : "") + (due ? ", pagamento " + fmtDue(due.iso) : "") + " na aba " + abaAlvo.nome + "." };
+    }
+    const c = acharCliente(t);
+    if (!c) return null;
+    const ab = customTabs().find((x) => x.id === c.aba) || abaAlvo;
+    const v = findValue(t);
+    const abre = () => { cliAberto[c.aba] = c.id; if (tab !== c.aba) setTab(c.aba); else renderPanel(); };
+    if (/\b(custo|custos|gastei|gasto|paguei|comprei)\b/.test(t) && v) {
+      const tx = t.slice(0, v.start) + " " + t.slice(v.end);
+      let desc = tx.replace(/\b(custo|custos|gastei|gasto|paguei|comprei|de|do|da|com|no|na|pro|pra|para|o|a|cliente|reais|um|uma)\b/g, " ");
+      for (const w of norm(c.nome).split(" ")) desc = desc.replace(new RegExp("\\b" + w + "\\b"), " ");
+      desc = cap(restore(desc.replace(/\s+/g, " ").trim())) || "Custo";
+      await salvaCliente(c, { custos: [...(c.custos || []), { id: newId("ct"), desc, valor: Math.round(v.v * 100) / 100, em: whenFrom(t) }] }); abre();
+      return { text: "Anotei o custo de " + fmt(v.v) + " (" + desc.toLowerCase() + ") no cliente " + c.nome + ". Custos dele: " + fmt(cliCusto(c) + v.v) + "." };
+    }
+    if (/\b(pagou tudo|quitou|pagou o resto|terminou de pagar)\b/.test(t)) {
+      const falta = cliFalta(c); if (!(falta > 0)) return { text: c.nome + " já pagou tudo." };
+      await salvaCliente(c, { pagamentos: [...(c.pagamentos || []), { id: newId("pg"), valor: falta, em: Date.now() }] }); abre();
+      return { text: "Pronto: " + c.nome + " pagou tudo (" + fmt(falta) + ")." };
+    }
+    if (/\b(recebi|recebemos|pagou|pagaram|me pagou|caiu|entrou)\b/.test(t) && v) {
+      await salvaCliente(c, { pagamentos: [...(c.pagamentos || []), { id: newId("pg"), valor: Math.round(v.v * 100) / 100, em: whenFrom(t) }] }); abre();
+      const c2 = { ...c, pagamentos: [...(c.pagamentos || []), { valor: v.v }] };
+      return { text: "Anotei o pagamento de " + fmt(v.v) + " de " + c.nome + "." + (cliFalta(c2) > 0 ? " Falta " + fmt(cliFalta(c2)) + "." : " Pagou tudo!") };
+    }
+    if (/\b(fechei|fechou|fechado|valor fechado|combinado|combinei)\b/.test(t) && v) {
+      await salvaCliente(c, { valor: Math.round(v.v * 100) / 100 }); abre();
+      return { text: "Valor fechado com " + c.nome + ": " + fmt(v.v) + "." };
+    }
+    if (/\b(quanto|falta|deve|status|como esta|abre|abrir|mostra)\b/.test(t)) {
+      abre(); const st = cliStatus(c);
+      return { text: c.nome + ": fechado " + fmt(c.valor || 0) + ", recebido " + fmt(cliRecebido(c)) + ", " + (cliFalta(c) > 0 ? "falta " + fmt(cliFalta(c)) : "pago tudo") + ". Custos " + fmt(cliCusto(c)) + ". Lucro " + fmt((c.valor || 0) - cliCusto(c)) + "." + (st.cls === "late" ? " Está atrasado." : "") };
+    }
+    return null;
+  }
+
   /* ---------- voz nas abas criadas (lista e lembretes) ---------- */
   const LISTA_GEN = new Set(["lista", "listas", "compras", "compra", "de", "da", "do", "das", "dos", "para", "pra", "minha", "meu", "nossa", "aba", "coisas", "itens", "e"]);
   const chavesAba = (a) => norm(a.nome).split(" ").filter((w) => w.length >= 3 && !LISTA_GEN.has(w));
@@ -1592,7 +1806,7 @@ window.__startSantos = () => {
     if (/\b(ajuda|o que voce faz|o que voce sabe|como funciona|como usar|comandos)\b/.test(t)) return { text: HELP };
 
     const hasList = /\blista\b/.test(t);
-    if (!/\b(desfaz|desfazer|ajuda)\b/.test(t)) { const va = await vozAbaCriada(t); if (va) return va; }
+    if (!/\b(desfaz|desfazer|ajuda)\b/.test(t)) { const vc = await vozClientes(t); if (vc) return vc; const va = await vozAbaCriada(t); if (va) return va; }
 
     // ----- agenda pessoal -----
     {
@@ -1660,6 +1874,7 @@ window.__startSantos = () => {
         if (cham) resto = cham[1];
         else resto = resto.replace(/\b(?:do tipo|tipo|de|para)?\s*(lembretes?|compromissos?|avisos?|lista|checklist|gastos e entradas|gastos|financeira|financeiro)\b/g, " ").replace(/\s+/g, " ").trim().replace(/^(de|do|da|dos|das|para)\s+/, "");
         if (!resto) resto = tipoV === "lembretes" ? "Lembretes" : tipoV === "lista" ? "Lista" : "";
+        if (tipoV === "financeiro" && (/^(trabalho|trabalhos|clientes?|freelas?|servicos?)$/.test(norm(resto)) || /\bclientes?\b/.test(t))) tipoV = "clientes";
         const nome = restore(resto);
         if (!nome) return { text: "Qual o nome da aba? Diga, por exemplo: cria uma aba viagem." };
         const ex = findTab(nome);
@@ -1667,7 +1882,7 @@ window.__startSantos = () => {
         if (ex && ex.builtin && norm(ex.nome) === norm(nome)) { await setHidden(ex.id, false); setTab(ex.id); return { text: "Mostrei a aba " + ex.nome + " de novo." }; }
         const id = await createTab(nome, tipoV);
         setTab(id);
-        return { text: "Criei a aba " + cap(nome) + " (" + TIPOS[tipoV].nome.toLowerCase() + ")." + (tipoV === "lembretes" ? " Diga, por exemplo: coloca dentista amanhã às 15h na aba " + nome.toLowerCase() + "." : tipoV === "lista" ? " Diga: coloca (item) na aba " + nome.toLowerCase() + "." : " Para colocar coisas nela, diga: coloca (item e valor) na aba " + nome.toLowerCase() + ".") };
+        return { text: "Criei a aba " + cap(nome) + " (" + (tipoV === "clientes" ? "de clientes" : TIPOS[tipoV].nome.toLowerCase()) + ")." + (tipoV === "lembretes" ? " Diga, por exemplo: coloca dentista amanhã às 15h na aba " + nome.toLowerCase() + "." : tipoV === "lista" ? " Diga: coloca (item) na aba " + nome.toLowerCase() + "." : tipoV === "clientes" ? " Toque em + Novo cliente, ou diga: novo cliente Maria 3 mil." : " Para colocar coisas nela, diga: coloca (item e valor) na aba " + nome.toLowerCase() + ".") };
       }
       if ((m = t.match(/\b(exclui|excluir|exclua|apaga|apagar|apague|remove|remover|remova|deleta|deletar|esconde|esconder|esconda|oculta|ocultar|tira|tirar)\s+(?:a\s+|essa\s+|esta\s+|minha\s+)?aba\s+(?:de\s+|do\s+|da\s+)?(.+)$/))) {
         const a = findTab(m[2]);
@@ -2561,6 +2776,7 @@ window.__startSantos = () => {
   function badgeFor(id) {
     if (id === "agenda") { const n = alertasAtivos().length; return n ? { n, cls: "hot" } : null; }
     if (id === "mercado") { const n = items().filter((i) => !i.feito).length; return n ? { n, cls: "" } : null; }
+    if (isCustom(id) && tipoOf(id) === "clientes") { const n = clientes(id).filter((c) => cliStatus(c).cls === "late").length; return n ? { n, cls: "warn" } : null; }
     if (isCustom(id) && tipoOf(id) === "lembretes") { const n = alertasAtivos().filter((x) => x.ev.aba === id).length; return n ? { n, cls: "hot" } : null; }
     if (isCustom(id) && tipoOf(id) === "lista") { const n = notas(id).filter((x) => !x.feito).length; return n ? { n, cls: "" } : null; }
     if (id === "contas" || isCustom(id)) {
@@ -3240,12 +3456,12 @@ window.__startSantos = () => {
       const tiposBox = el("div", { class: "tipos", role: "radiogroup", "aria-label": "Tipo da aba" });
       for (const [k, tp] of Object.entries(TIPOS)) tiposBox.append(el("button", { type: "button", class: "tipo-card", role: "radio", "aria-checked": String(newTabTipo === k), onclick: () => { newTabTipo = k; renderPanel(); } }, icon(tp.ic), el("b", { text: tp.nome }), el("span", { text: tp.desc })));
       nova.append(tiposBox);
-      const ph = { financeiro: "Ex.: Despesas trabalho, Carro, Viagem", lembretes: "Ex.: Remédios, Escola, Aniversários", lista: "Ex.: Tarefas, Presentes, Ideias" }[newTabTipo];
+      const ph = { financeiro: "Ex.: Despesas trabalho, Carro, Viagem", lembretes: "Ex.: Remédios, Escola, Aniversários", lista: "Ex.: Tarefas, Presentes, Ideias", clientes: "Ex.: Trabalho, Freelas, Clientes" }[newTabTipo];
       nova.append(el("form", { class: "shop-add", onsubmit: async (e) => { e.preventDefault(); const v = $("newTab").value.trim(); if (!v) { $("newTab").focus(); return; } const id = await createTab(v, newTabTipo); showToast("Criei a aba " + cap(v) + " (" + TIPOS[newTabTipo].nome.toLowerCase() + ")."); setTab(id); } },
         el("input", { id: "newTab", type: "text", placeholder: ph, "aria-label": "Nome da nova aba", maxlength: "30" }),
         el("button", { type: "submit", text: "Criar" })));
       nova.append(el("p", { class: "mov-sub", text: "Atalhos: toque para criar na hora" }));
-      const ATALHOS = [["Despesas trabalho", "financeiro"], ["Viagem", "financeiro"], ["Carro", "financeiro"], ["Remédios", "lembretes"], ["Escola", "lembretes"], ["Tarefas", "lista"], ["Presentes", "lista"]];
+      const ATALHOS = [["Trabalho", "clientes"], ["Despesas trabalho", "financeiro"], ["Viagem", "financeiro"], ["Carro", "financeiro"], ["Remédios", "lembretes"], ["Escola", "lembretes"], ["Tarefas", "lista"], ["Presentes", "lista"]];
       nova.append(el("div", { class: "chips" }, ATALHOS.filter(([n]) => !customTabs().some((a) => norm(a.nome) === norm(n))).map(([n, k]) => el("button", { type: "button", class: "chip atalho", onclick: async () => { const id = await createTab(n, k); showToast("Criei a aba " + n + " (" + TIPOS[k].nome.toLowerCase() + ")."); setTab(id); } }, icon(TIPOS[k].ic), " " + n))));
       p.append(nova);
       p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Suas abas" })));
@@ -3348,6 +3564,7 @@ window.__startSantos = () => {
       const a = customTabs().find((x) => x.id === tab);
       const tipoA = a.tipo || "financeiro";
       if (tipoA === "lembretes") { renderLembretesTab(p, a); const pa = painelAba(a); if (pa) p.append(pa); excluirEstaAba(p, a.id); return; }
+      if (tipoA === "clientes") { renderClientesTab(p, a); if (!cliAberto[a.id]) { const pa = painelAba(a); if (pa) p.append(pa); excluirEstaAba(p, a.id); } return; }
       const list = notas(a.id);
       if (tipoA === "financeiro") {
         renderContasPanel(p, a.id);
