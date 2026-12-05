@@ -3568,6 +3568,7 @@ window.__startSantos = () => {
       }
       p.append(dados);
       if (window.santosHost && typeof window.santosHost.painel === "function") { try { window.santosHost.painel(p, { el, icon, showToast, renderPanel }); } catch {} }
+      p.append(el("p", { class: "mov-sub", style: "text-align:center", text: "Versão do Santos: " + APP_VERSAO + (isDono ? " · conta da dona" : "") }));
       p.append(el("p", { class: "mov-sub", text: "Lápis = renomear. Visível/Oculta = esconder sem perder nada. × = excluir a aba e o que está nela (para trazer de volta, diga: desfaz). Uma aba fixa excluída volta vazia se você tocar em Oculta. Você também pode falar: cria uma aba viagem, coloca passagem 800 na aba viagem, exclui a aba viagem." }));
     } else if (customTabs().some((a) => a.id === tab)) {
       const a = customTabs().find((x) => x.id === tab);
@@ -3699,6 +3700,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
+  const APP_VERSAO = "6/dez/2026 (Trabalho)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
