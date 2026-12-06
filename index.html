@@ -1678,8 +1678,13 @@ window.__startSantos = () => {
     return bs ? best : null;
   }
   async function vozClientes(t) {
-    const abasCli = customTabs().filter((x) => x.tipo === "clientes");
-    if (!abasCli.length) return null;
+    let abasCli = customTabs().filter((x) => x.tipo === "clientes");
+    if (!abasCli.length) {
+      if (!/^(?:cria|criar|crie|novo|nova|adiciona|adicionar|coloca|cadastra|cadastrar)\s+(?:um\s+|uma\s+)?(?:novo\s+|nova\s+)?cliente\s+/.test(t)) return null;
+      await createTab("Trabalho", "clientes"); // "novo cliente ..." sem aba de clientes: cria a aba Trabalho
+      abasCli = customTabs().filter((x) => x.tipo === "clientes");
+      if (!abasCli.length) return null;
+    }
     const naAba = isCustom(tab) && tipoOf(tab) === "clientes";
     const abaAlvo = naAba ? customTabs().find((x) => x.id === tab) : abasCli[0];
     const m0 = t.match(/^(?:cria|criar|crie|novo|nova|adiciona|adicionar|coloca|cadastra|cadastrar)\s+(?:um\s+|uma\s+)?(?:novo\s+|nova\s+)?cliente\s+(.+)$/);
@@ -3681,13 +3686,14 @@ window.__startSantos = () => {
   // valores de contas fixas que ficaram no extrato depois de a conta ser excluída
   let soltosFeito = false;
   async function limparSoltos() {
-    if (soltosFeito) return; soltosFeito = true;
+    if (soltosFeito || !privDocs || !privDocs.config) return; soltosFeito = true;
     const usados = new Set(boletos().map((b) => b.movId).filter(Boolean));
     const velho = Date.now() - 2 * 60000;
     for (const [k, d] of Object.entries(privDocs || docs)) if (d && d.kind === "mov" && d.categoria === "Contas fixas" && !usados.has(k) && (d.criado || d.em || 0) < velho) await del(k);
   }
   // carteiras ajustadas no jeito antigo viram "ajuste + entradas - saídas" (o valor mostrado não muda agora)
   async function fixarCarteiras() {
+    if (!privDocs || !privDocs.config) return;
     for (const [k, d] of Object.entries(privDocs || docs)) {
       if (!d || d.kind !== "carteira") continue;
       const aba = k === "carteira" ? null : k.replace(/^carteira-/, "");
@@ -3700,15 +3706,38 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "6/dez/2026 (segurança)";
+  const APP_VERSAO = "6/dez/2026 (sem tela vazia)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
-    if (trabFeito || !isDono || privDocs === null) return; trabFeito = true;
+    if (trabFeito || !isDono || !privDocs || !privDocs.config) return; trabFeito = true; // só com os dados carregados de verdade
     if ((config().seeds || []).includes(ID)) return;
     if (!customTabs().some((a) => a.tipo === "clientes")) await createTab("Trabalho", "clientes");
     const c = config();
     await put("config", { kind: "config", hidden: c.hidden || [], abas: c.abas || [], seeds: [...new Set([...(c.seeds || []), ID])], nomes: c.nomes || {} });
+  }
+  // Rede de segurança: dados de uma aba que sumiu do menu (lista de abas regravada por engano) -> a aba volta sozinha.
+  let resgateFeito = false;
+  async function resgatarAbas() {
+    if (resgateFeito || !privDocs || !privDocs.config) return; resgateFeito = true;
+    const conhecidas = new Set(customTabs().map((a) => a.id));
+    const achadas = {};
+    for (const [k, d] of Object.entries(privDocs)) {
+      const ab = abaOfDoc(k, d);
+      if (!ab || conhecidas.has(ab) || ab.startsWith("s-") || BUILTIN.some(([b]) => b === ab)) continue;
+      (achadas[ab] = achadas[ab] || new Set()).add(d.kind);
+    }
+    const ids = Object.keys(achadas);
+    if (!ids.length) return;
+    const novas = ids.map((id) => {
+      const k = achadas[id];
+      const tipo = k.has("cliente") ? "clientes" : (k.has("mov") || k.has("boleto") || k.has("carteira")) ? "financeiro" : k.has("evento") ? "lembretes" : k.has("nota") ? "lista" : "financeiro";
+      const nome = /^a-[a-z-]+$/.test(id) ? cap(id.slice(2).replace(/-/g, " ")) : ({ clientes: "Trabalho", lista: "Lista recuperada", lembretes: "Lembretes recuperados" }[tipo] || "Aba recuperada");
+      return { id, nome, tipo };
+    });
+    const c = config();
+    await put("config", { kind: "config", hidden: c.hidden || [], abas: [...(c.abas || []), ...novas], seeds: c.seeds || [], nomes: c.nomes || {} });
+    showToast("Trouxe de volta " + (novas.length === 1 ? "a aba " + novas[0].nome : novas.length + " abas: " + joinPt(novas.map((x) => x.nome))) + ", que tinha sumido do menu. Se o nome estiver diferente, renomeie em Configurações.");
   }
   async function boot() {
     const c = window.claude;
@@ -3745,7 +3774,7 @@ window.__startSantos = () => {
           for (const d of snap.docs) next[d.id] = d.data();
           privDocs = next; mergeDocs();
           conectarLista(); conectarAbas();
-          if (!snap.metadata.fromCache) { clearTimeout(timer); toastStatus(""); setTimeout(runSeeds, 0); setTimeout(limparSoltos, 1500); setTimeout(fixarCarteiras, 1800); setTimeout(criarAbaTrabalho, 2200); }
+          if (!snap.metadata.fromCache) { clearTimeout(timer); toastStatus(""); setTimeout(runSeeds, 0); setTimeout(limparSoltos, 1500); setTimeout(fixarCarteiras, 1800); setTimeout(resgatarAbas, 1200); setTimeout(criarAbaTrabalho, 2200); }
           if (first) {
             first = false;
             // leva para a nuvem o que foi anotado antes neste aparelho

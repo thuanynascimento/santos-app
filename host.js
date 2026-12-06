@@ -57,10 +57,24 @@
       onSnapshot(next, onErr) {
         let mapa = {}, vivo = true, pronto = false;
         const emitir = () => { if (vivo) next({ docs: Object.entries(mapa).map(([id, d]) => ({ id, exists: true, data: () => d, metadata: { fromCache: false } })), size: Object.keys(mapa).length, empty: !Object.keys(mapa).length, metadata: { fromCache: false, hasPendingWrites: false }, docChanges: () => [] }); };
+        const buscar = () => sb.from("docs").select("id,data").eq("path", path);
+        const espera = (ms) => new Promise((r) => setTimeout(r, ms));
         const carregar = async () => {
           await garantirCodigo(path);
-          const { data, error } = await sb.from("docs").select("id,data").eq("path", path);
+          let { data, error } = await buscar();
           if (!vivo) return;
+          // Voltando do segundo plano o login pode ainda estar sendo renovado: o banco responde "nada".
+          // Nunca trocar os dados por vazio sem renovar o login e confirmar (até 3 vezes).
+          if (!error && !(data || []).length && (!pronto || Object.keys(mapa).length)) {
+            for (let i = 0; i < 3 && vivo; i++) {
+              try { await sb.auth.getSession(); } catch {}
+              await espera(500 + i * 700);
+              ({ data, error } = await buscar());
+              if (error || (data || []).length) break;
+            }
+            if (!vivo) return;
+            if (!error && !(data || []).length && pronto && Object.keys(mapa).length) return; // continua mostrando o que já tinha
+          }
           if (error) { if (!pronto && onErr) onErr({ code: "unavailable", message: error.message }); return; }
           const nx = {}; for (const r of data || []) nx[r.id] = r.data;
           if (!pronto || JSON.stringify(nx) !== JSON.stringify(mapa)) { mapa = nx; pronto = true; emitir(); }
@@ -72,7 +86,7 @@
           .on("postgres_changes", { event: "DELETE", schema: "public", table: "docs" }, (pl) => { if (pl.old && pl.old.path === path && mapa[pl.old.id]) { const m = { ...mapa }; delete m[pl.old.id]; mapa = m; emitir(); } })
           .subscribe();
         const iv = setInterval(carregar, 20000);
-        const vis = () => { if (document.visibilityState === "visible") carregar(); };
+        const vis = () => { if (document.visibilityState === "visible") sb.auth.getSession().catch(() => {}).then(() => carregar()); };
         document.addEventListener("visibilitychange", vis);
         return () => { vivo = false; clearInterval(iv); document.removeEventListener("visibilitychange", vis); try { sb.removeChannel(canal); } catch {} };
       },
