@@ -588,6 +588,7 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
 .cli-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .cli-nome { margin: 0; font-size: 22px; font-weight: 700; }
 .due.pago-chip { background: rgba(76,195,138,.18); color: var(--in); }
+.bline > .nao-paguei { flex: none; align-self: center; margin-right: 10px; border: 1px solid rgba(238,138,60,.55); background: rgba(238,138,60,.12); color: var(--accent); border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -1244,6 +1245,10 @@ window.__startSantos = () => {
   }
   async function unpayBoleto(b) {
     const prev = bolBody(b);
+    const guarda = [[b.id, { ...prev }]];
+    if (b.movId && docs[b.movId]) guarda.push([b.movId, { ...docs[b.movId] }]);
+    if (b.proxId && docs[b.proxId] && !docs[b.proxId].pago) guarda.push([b.proxId, { ...docs[b.proxId] }]);
+    undoStack.push({ kind: "fn", run: async () => { for (const [k, d] of guarda) await put(k, d); } });
     if (b.movId && docs[b.movId]) await del(b.movId);
     if (b.proxId && docs[b.proxId] && !docs[b.proxId].pago) await del(b.proxId);
     await put(b.id, { ...prev, pago: false, pagoEm: null, movId: null, proxId: null });
@@ -2886,7 +2891,10 @@ window.__startSantos = () => {
       el("label", { class: "fix-l" }, "Data", el("input", { id: "fixData", type: "date", value: isoOf(new Date(m.em)) })),
       el("label", { class: "fix-l" }, "Hora", el("input", { id: "fixHora", type: "time", value: pad2(new Date(m.em).getHours()) + ":" + pad2(new Date(m.em).getMinutes()) })),
       el("button", { type: "submit", text: "Salvar" }));
-    return [row, el("div", { class: "mov mov-actions" }, fix, el("button", { type: "button", class: "danger", text: "Apagar", onclick: async () => { undoStack.push({ kind: "restore", id: m.id, prev: { kind: "mov", tipo: m.tipo, valor: m.valor, categoria: m.categoria, descricao: m.descricao, em: m.em, criado: m.criado } }); openMov = null; await del(m.id); pushChat("santos", "Apaguei " + m.descricao.toLowerCase() + " (" + fmt(m.valor) + ")."); } }))];
+    const bolLig = boletos().find((b) => b.movId === m.id && b.pago);
+    if (bolLig) return [row, el("div", { class: "mov mov-actions" }, fix,
+      el("button", { type: "button", class: "btn ghost", text: "Não paguei — voltar para a lista", onclick: async () => { openMov = null; await unpayBoleto(bolLig); pushChat("santos", "Voltei a conta " + bolLig.nome.toLowerCase() + " para a lista de contas a pagar e tirei o valor do extrato e da carteira. Se foi sem querer, diga: desfaz."); } }))];
+    return [row, el("div", { class: "mov mov-actions" }, fix, el("button", { type: "button", class: "danger", text: "Apagar", onclick: async () => { undoStack.push({ kind: "restore", id: m.id, prev: movBody(m) }); openMov = null; await del(m.id); pushChat("santos", "Apaguei " + m.descricao.toLowerCase() + " (" + fmt(m.valor) + ")."); } }))];
   }
   function renderExtrato(p, ABA) {
     const mine = movs().filter((m) => (m.aba || null) === ABA);
@@ -2916,12 +2924,13 @@ window.__startSantos = () => {
     }
     // contas fixas do mês: pagas em verde, a pagar normais (igual à lista de contas)
     const movIds = new Set(ofM.map((m) => m.id));
-    const fixas = boletos().filter((b) => (b.aba || null) === ABA && ((b.vence && b.vence.slice(0, 7) === selMonth) || (b.pago && b.movId && movIds.has(b.movId)) || (!b.vence && !b.pago && !isFuture(b) && selMonth === ymNow())))
+    const todasFixas = boletos().filter((b) => (b.aba || null) === ABA && ((b.vence && b.vence.slice(0, 7) === selMonth) || (b.pago && b.movId && movIds.has(b.movId)) || (!b.vence && !b.pago && !isFuture(b) && selMonth === ymNow())));
+    const fixas = todasFixas.filter((b) => !b.pago)
       .sort((x, y) => (x.pago === y.pago ? 0 : x.pago ? 1 : -1) || ((x.vence || "9999") < (y.vence || "9999") ? -1 : (x.vence || "9999") > (y.vence || "9999") ? 1 : x.criado - y.criado));
-    const movDeFixa = new Set(fixas.map((b) => b.movId).filter(Boolean));
+    const movDeFixa = new Set();
     if (fixas.length) {
-      const pagas = fixas.filter((b) => b.pago);
-      p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas fixas de " + ymLabel(selMonth) }), el("span", { class: "mov-sub", text: pagas.length + " de " + fixas.length + " pagas" })));
+      const pagas = todasFixas.filter((b) => b.pago);
+      p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas fixas a pagar em " + ymLabel(selMonth) }), el("span", { class: "mov-sub", text: pagas.length + " de " + todasFixas.length + " pagas" })));
       const box = el("div", { class: "list" });
       for (const b of fixas) {
         const sub = b.pago ? "Pago em " + (b.pagoEm ? new Date(b.pagoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "—") : b.vence ? "Vence " + fmtDue(b.vence) : "Sem data";
@@ -2934,7 +2943,7 @@ window.__startSantos = () => {
       p.append(box);
     }
     const avulsos = ofM.filter((m) => !movDeFixa.has(m.id));
-    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: (fixas.length ? "Outros registros de " : "Registros de ") + ymLabel(selMonth) }), avulsos.length ? el("span", { class: "mov-sub", text: "Toque para corrigir ou apagar" }) : null));
+    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Registros de " + ymLabel(selMonth) }), avulsos.length ? el("span", { class: "mov-sub", text: "Entradas, gastos e contas pagas · toque para corrigir" }) : null));
     if (avulsos.length) p.append(movList(avulsos));
     else p.append(el("p", { class: "mov-sub", text: "Nenhum outro gasto ou entrada anotado nesta aba em " + ymLabel(selMonth) + "." }));
     const set = new Set(mine.map((m) => ymOf(m.em))); set.add(ymNow());
@@ -3121,7 +3130,7 @@ window.__startSantos = () => {
           el("span", { class: "mov-ico " + (b.pago ? "in" : "wallet-ico"), text: b.pago ? "✓" : "$", "aria-hidden": "true" }),
           el("span", { class: "mov-main" }, el("div", { class: "mov-desc" }, b.nome, b.anexo ? el("span", { class: "clip", text: "  · PDF" }) : null), el("div", { class: "bol-sub" }, el("span", { class: "due " + info.cls, text: isFuture(b) ? (b.vence ? "Vence " + fmtDue(b.vence) : "Volta em " + fmtDue(b.desde)) : info.text }), b.vence && !b.pago && !isFuture(b) && info.text.indexOf("/") < 0 ? el("span", { text: fmtDue(b.vence) }) : null, b.parcelas ? el("span", { class: "due" + (b.pago ? "" : " soon"), text: cap(parcLabel(b)) + (b.pago ? "" : " · faltam " + (b.parcelas - (b.parcela || 1) + 1)) }) : FREQ[b.repete] && !b.pago ? el("span", { text: "· " + FREQ[b.repete] }) : null), b.obs ? el("div", { class: "mov-sub obs-prev", text: b.obs.split("\n").filter(Boolean).join(" · ") }) : null),
           el("span", { class: "mov-val num" + (b.valor ? "" : " mov-sub") }, b.valor ? fmt(b.valor) : b.pago ? "Quitado" : "Sem valor", b.valor && FREQ_UN[b.repete] ? el("small", { class: "per", text: "por " + (b.repete === "semanal" ? "semana" : "dia") }) : null));
-        const line = el("div", { class: "bline" + (b.pago ? " pago" : "") }, row, el("button", { type: "button", class: "item-edit", "aria-label": "Editar a conta " + b.nome, title: "Editar conta", onclick: () => { openBol = open_ ? null : b.id; confirmBol = null; renderPanel(); setTimeout(() => { try { $("eNome").focus(); } catch {} }, 30); } }, svgPen()), el("button", { type: "button", class: "item-del", "aria-label": "Excluir a conta " + b.nome, title: "Excluir conta", onclick: () => { confirmBol = confirmBol === b.id ? null : b.id; renderPanel(); } }, svgX()));
+        const line = el("div", { class: "bline" + (b.pago ? " pago" : "") }, row, el("button", { type: "button", class: "item-edit", "aria-label": "Editar a conta " + b.nome, title: "Editar conta", onclick: () => { openBol = open_ ? null : b.id; confirmBol = null; renderPanel(); setTimeout(() => { try { $("eNome").focus(); } catch {} }, 30); } }, svgPen()), b.pago ? el("button", { type: "button", class: "nao-paguei", "aria-label": "Não paguei " + b.nome + ": voltar para a lista", title: "Não paguei: voltar para a lista", onclick: async () => { openBol = null; await unpayBoleto(b); pushChat("santos", "Voltei a conta " + b.nome.toLowerCase() + " para a lista de contas a pagar e tirei o valor do extrato e da carteira. Se foi sem querer, diga: desfaz."); } }, "Não paguei") : el("button", { type: "button", class: "item-del", "aria-label": "Excluir a conta " + b.nome, title: "Excluir conta", onclick: () => { confirmBol = confirmBol === b.id ? null : b.id; renderPanel(); } }, svgX()));
         const out = [line];
         if (confirmBol === b.id) out.push(el("div", { class: "mov mov-actions" }, el("div", { class: "confirm", style: "flex:1 1 100%" },
           el("p", { text: "Excluir a conta " + b.nome + "?" + (b.repete ? " Ela não volta mais nos próximos meses." : "") + (b.movId ? " O valor pago também sai do extrato e do gráfico." : "") }),
@@ -3214,7 +3223,7 @@ window.__startSantos = () => {
           p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: cap(ymLabel(ym, true)) }), el("span", { class: "mov-sub num", text: lst.length + (lst.length === 1 ? " conta · " : " contas · ") + fmt(tot) })));
           const box = el("div", { class: "list" }); for (const b of lst) box.append(...bolRow(b)); p.append(box);
         }
-        p.append(el("p", { class: "mov-sub", text: "Toque no lápis para ver ou desmarcar o pagamento." }));
+        p.append(el("p", { class: "mov-sub", text: "Pagou errado? Toque em Não paguei: a conta volta para a lista e o valor sai do extrato e da carteira." }));
         return;
       }
       if (mesLista.length) {
@@ -3706,7 +3715,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "6/dez/2026 (sem tela vazia)";
+  const APP_VERSAO = "8/dez/2026 (não paguei)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
