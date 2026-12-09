@@ -629,6 +629,11 @@ body.painel-on #homeTop { display: none; }
 .pg-trab-in { display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; } .pg-trab-in .pg-mini2 { margin-top: 0; } .pg-trab-in .pg-mini2 b { font-size: 14px; white-space: normal; overflow: visible; } .pg-lucro b { font-size: 20px; }
 .pg-fale { margin-top: 10px; border: 1px dashed rgba(238,138,60,.5); border-radius: 10px; padding: 9px 11px; font-size: 13.5px; } .pg-fale div { margin-top: 4px; } .pg-fale small { color: var(--muted); font-size: 11px; }
 .bline > .paguei-ja { border-color: rgba(76,195,138,.6); background: rgba(76,195,138,.14); color: var(--in); }
+.add-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.add-bar button { border-radius: 12px; padding: 10px 6px; font-weight: 700; font-size: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.add-bar .ab-conta { border-color: rgba(238,138,60,.55); color: var(--accent); background: rgba(238,138,60,.10); }
+.add-bar .ab-ent { border-color: rgba(76,195,138,.5); color: var(--in); background: rgba(76,195,138,.10); }
+.add-bar .ab-sai { border-color: rgba(242,101,91,.5); color: var(--out); background: rgba(242,101,91,.10); }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -3027,46 +3032,7 @@ window.__startSantos = () => {
         el("div", {}, el("span", { class: "label", text: "Gastou" }), el("b", { class: "out num", text: fmt(tOut) })),
         el("div", {}, el("span", { class: "label", text: "Sobrou" }), el("b", { class: "num " + (res < 0 ? "out" : "in"), text: fmt(res) }))));
     p.append(card);
-    if (entFormOpen === (ABA || "casa")) {
-      p.append(el("form", { class: "bform", onsubmit: async (e) => {
-        e.preventDefault();
-        const desc = $("enDesc").value.trim(); const vv = findValue(norm($("enValor").value).replace(/^r\$\s*/, "")); const dt = $("enData").value, hr = $("enHora").value;
-        if (!vv || !(vv.v > 0)) { $("enValor").focus(); return; }
-        const em = quandoDe(dt, hr);
-        await addMov("entrada", vv.v, $("enCat").value || guessCat(norm(desc), "entrada"), cap(desc) || "Entrada", em, ABA);
-        entFormOpen = null; renderPanel();
-        showToast("Anotei a entrada de " + fmt(vv.v) + (desc ? " (" + desc + ")" : "") + ".");
-      } },
-        el("p", { class: "edit-title", text: "Nova entrada" }),
-        el("label", { class: "full" }, "De onde veio", el("input", { id: "enDesc", type: "text", placeholder: ABA ? "Ex.: Mensalidades, Aula particular" : "Ex.: Salário, Pix recebido" })),
-        el("label", {}, "Valor", el("input", { id: "enValor", type: "text", inputmode: "decimal", placeholder: "0,00" })),
-        el("label", {}, "Data", el("input", { id: "enData", type: "date", value: isoOf(today0()) })),
-        el("label", {}, "Hora", el("input", { id: "enHora", type: "time", value: horaAgora() })),
-        el("label", { class: "full" }, "Categoria", catSelect("enCat", "entrada", "", true)),
-        el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { entFormOpen = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar entrada" }))));
-    } else {
-      p.append(el("button", { type: "button", class: "add-in", id: "novaEntrada", text: "+ Nova entrada", onclick: () => { entFormOpen = ABA || "casa"; renderPanel(); setTimeout(() => { try { $("enDesc").focus(); } catch {} }, 30); } }));
-    }
-    if (saiFormOpen === (ABA || "casa")) {
-      p.append(el("form", { class: "bform", onsubmit: async (e) => {
-        e.preventDefault();
-        const desc = $("saDesc").value.trim(); const vv = findValue(norm($("saValor").value).replace(/^r\$\s*/, "")); const dt = $("saData").value, hr = $("saHora").value;
-        if (!vv || !(vv.v > 0)) { $("saValor").focus(); return; }
-        const em = quandoDe(dt, hr);
-        await addMov("saida", vv.v, $("saCat").value || guessCat(norm(desc), "saida"), cap(desc) || "Gasto", em, ABA);
-        saiFormOpen = null; renderPanel();
-        showToast("Anotei o gasto de " + fmt(vv.v) + (desc ? " (" + desc + ")" : "") + ". Na carteira" + (ABA ? " da aba " + abaNome(ABA) : " de casa") + ": " + fmt(saldo(ABA)) + ".");
-      } },
-        el("p", { class: "edit-title", text: "Nova saída (gasto)" }),
-        el("label", { class: "full" }, "Com o quê", el("input", { id: "saDesc", type: "text", placeholder: ABA ? "Ex.: Material de limpeza, Manutenção" : "Ex.: Mercado, Farmácia, Gasolina" })),
-        el("label", {}, "Valor", el("input", { id: "saValor", type: "text", inputmode: "decimal", placeholder: "0,00" })),
-        el("label", {}, "Data", el("input", { id: "saData", type: "date", value: isoOf(today0()) })),
-        el("label", {}, "Hora", el("input", { id: "saHora", type: "time", value: horaAgora() })),
-        el("label", { class: "full" }, "Categoria", catSelect("saCat", "saida", "", true)),
-        el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { saiFormOpen = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar saída" }))));
-    } else {
-      p.append(el("button", { type: "button", class: "add-in add-out", id: "novaSaida", text: "− Nova saída", onclick: () => { saiFormOpen = ABA || "casa"; entFormOpen = null; renderPanel(); setTimeout(() => { try { $("saDesc").focus(); } catch {} }, 30); } }));
-    }
+    formsEntradaSaida(p, ABA, true);
     if (ent.length) {
       p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Entradas de " + ymLabel(selMonth) }), el("span", { class: "mov-sub", text: "Toque para corrigir ou apagar" })));
       p.append(movList(ent));
@@ -3214,6 +3180,57 @@ window.__startSantos = () => {
     p.append(el("p", { class: "mov-sub", text: "Verde = já paga neste mês. Toque na conta para pagar, editar ou marcar Não paguei. O que foi pago e gasto no mês fica em Extrato." }));
   }
 
+  // formulários "+ Nova entrada" e "− Nova saída" (botões grandes só na aba Contas; nas outras, a barra de adicionar)
+  function formsEntradaSaida(p, ABA, comBotoes) {
+    if (entFormOpen === (ABA || "casa")) {
+      p.append(el("form", { class: "bform", onsubmit: async (e) => {
+        e.preventDefault();
+        const desc = $("enDesc").value.trim(); const vv = findValue(norm($("enValor").value).replace(/^r\$\s*/, "")); const dt = $("enData").value, hr = $("enHora").value;
+        if (!vv || !(vv.v > 0)) { $("enValor").focus(); return; }
+        const em = quandoDe(dt, hr);
+        await addMov("entrada", vv.v, $("enCat").value || guessCat(norm(desc), "entrada"), cap(desc) || "Entrada", em, ABA);
+        entFormOpen = null; renderPanel();
+        showToast("Anotei a entrada de " + fmt(vv.v) + (desc ? " (" + desc + ")" : "") + ".");
+      } },
+        el("p", { class: "edit-title", text: "Nova entrada" }),
+        el("label", { class: "full" }, "De onde veio", el("input", { id: "enDesc", type: "text", placeholder: ABA ? "Ex.: Mensalidades, Aula particular" : "Ex.: Salário, Pix recebido" })),
+        el("label", {}, "Valor", el("input", { id: "enValor", type: "text", inputmode: "decimal", placeholder: "0,00" })),
+        el("label", {}, "Data", el("input", { id: "enData", type: "date", value: isoOf(today0()) })),
+        el("label", {}, "Hora", el("input", { id: "enHora", type: "time", value: horaAgora() })),
+        el("label", { class: "full" }, "Categoria", catSelect("enCat", "entrada", "", true)),
+        el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { entFormOpen = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar entrada" }))));
+    } else if (comBotoes) {
+      p.append(el("button", { type: "button", class: "add-in", id: "novaEntrada", text: "+ Nova entrada", onclick: () => { entFormOpen = ABA || "casa"; renderPanel(); setTimeout(() => { try { $("enDesc").focus(); } catch {} }, 30); } }));
+    }
+    if (saiFormOpen === (ABA || "casa")) {
+      p.append(el("form", { class: "bform", onsubmit: async (e) => {
+        e.preventDefault();
+        const desc = $("saDesc").value.trim(); const vv = findValue(norm($("saValor").value).replace(/^r\$\s*/, "")); const dt = $("saData").value, hr = $("saHora").value;
+        if (!vv || !(vv.v > 0)) { $("saValor").focus(); return; }
+        const em = quandoDe(dt, hr);
+        await addMov("saida", vv.v, $("saCat").value || guessCat(norm(desc), "saida"), cap(desc) || "Gasto", em, ABA);
+        saiFormOpen = null; renderPanel();
+        showToast("Anotei o gasto de " + fmt(vv.v) + (desc ? " (" + desc + ")" : "") + ". Na carteira" + (ABA ? " da aba " + abaNome(ABA) : " de casa") + ": " + fmt(saldo(ABA)) + ".");
+      } },
+        el("p", { class: "edit-title", text: "Nova saída (gasto)" }),
+        el("label", { class: "full" }, "Com o quê", el("input", { id: "saDesc", type: "text", placeholder: ABA ? "Ex.: Material de limpeza, Manutenção" : "Ex.: Mercado, Farmácia, Gasolina" })),
+        el("label", {}, "Valor", el("input", { id: "saValor", type: "text", inputmode: "decimal", placeholder: "0,00" })),
+        el("label", {}, "Data", el("input", { id: "saData", type: "date", value: isoOf(today0()) })),
+        el("label", {}, "Hora", el("input", { id: "saHora", type: "time", value: horaAgora() })),
+        el("label", { class: "full" }, "Categoria", catSelect("saCat", "saida", "", true)),
+        el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { saiFormOpen = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar saída" }))));
+    } else if (comBotoes) {
+      p.append(el("button", { type: "button", class: "add-in add-out", id: "novaSaida", text: "− Nova saída", onclick: () => { saiFormOpen = ABA || "casa"; entFormOpen = null; renderPanel(); setTimeout(() => { try { $("saDesc").focus(); } catch {} }, 30); } }));
+    }
+  }
+  function barraAdicionar(p, ABA) {
+    const k = ABA || "casa";
+    p.append(el("div", { class: "add-bar" },
+      el("button", { type: "button", class: "ab-conta", text: "+ Conta", onclick: () => { bolFormOpen = true; entFormOpen = null; saiFormOpen = null; renderPanel(); setTimeout(() => { try { $("bNome").focus(); } catch {} }, 30); } }),
+      el("button", { type: "button", class: "ab-ent", text: "+ Entrada", onclick: () => { entFormOpen = k; saiFormOpen = null; bolFormOpen = false; renderPanel(); setTimeout(() => { try { $("enDesc").focus(); } catch {} }, 30); } }),
+      el("button", { type: "button", class: "ab-sai", text: "− Saída", onclick: () => { saiFormOpen = k; entFormOpen = null; bolFormOpen = false; renderPanel(); setTimeout(() => { try { $("saDesc").focus(); } catch {} }, 30); } })));
+    formsEntradaSaida(p, ABA, false);
+  }
   function renderContasPanel(p, ABA) {
       const key = ABA || "contas";
       const cur = subView[key] || "contas";
@@ -3222,7 +3239,7 @@ window.__startSantos = () => {
         el("button", { type: "button", role: "tab", id: "seg-fixas", "aria-selected": String(cur === "fixas"), text: "Fixas", onclick: () => { subView[key] = "fixas"; renderPanel(); } }),
         el("button", { type: "button", role: "tab", id: "seg-pagas", "aria-selected": String(cur === "pagas"), text: "Pagas", onclick: () => { subView[key] = "pagas"; renderPanel(); } }),
         el("button", { type: "button", role: "tab", id: "seg-extrato", "aria-selected": String(cur === "extrato"), text: "Extrato", onclick: () => { subView[key] = "extrato"; renderPanel(); } })));
-      if (cur === "extrato") { renderExtrato(p, ABA); return; }
+      if (cur === "pagas" || cur === "extrato") barraAdicionar(p, ABA);
       if (cur === "contas") renderEntradas(p, ABA);
       const all = boletos().filter((b) => (b.aba || null) === ABA);
       let open = openBoletos(ABA), future = all.filter(isFuture);
@@ -3253,7 +3270,7 @@ window.__startSantos = () => {
         if (curtas.length) p.append(el("p", { class: "est-note", text: joinPt(curtas.map((b) => b.nome)) + (curtas.length === 1 ? " é paga" : " são pagas") + " por semana ou por dia: o estimado conta só um pagamento de cada." }));
         if (semValor) p.append(el("p", { class: "est-note", text: semValor + (semValor === 1 ? " conta ainda está" : " contas ainda estão") + " sem valor e não " + (semValor === 1 ? "entra" : "entram") + " no estimado. Toque no lápis para colocar o valor." }));
       }
-      if (cur !== "contas" && cur !== "fixas") { /* aba Pagas: sem formulário de conta nova */ }
+      if (cur !== "contas" && cur !== "fixas" && !bolFormOpen) { /* Pagas/Extrato: a barra de adicionar abre o formulário */ }
       else if (bolFormOpen) {
         const f = el("form", { class: "bform", onsubmit: async (e) => {
           e.preventDefault();
@@ -3284,9 +3301,10 @@ window.__startSantos = () => {
           el("label", { class: "full" }, "Código do boleto (opcional)", el("input", { id: "bCod", type: "text", inputmode: "numeric", placeholder: "Cole a linha digitável para copiar na hora de pagar" })),
           el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { bolFormOpen = false; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar boleto" })));
         p.append(f);
-      } else {
+      } else if (cur === "contas" || cur === "fixas") {
         p.append(el("button", { type: "button", class: "add-main", id: "novaConta", text: "+ Nova conta", onclick: () => { bolFormOpen = true; renderPanel(); setTimeout(() => { try { $("bNome").focus(); } catch {} }, 30); } }));
       }
+      if (cur === "extrato") { renderExtrato(p, ABA); return; }
       if (!all.length) {
         p.append(el("div", { class: "empty" }, el("p", { text: "Anote aqui os boletos que você precisa pagar. Eu aviso no Resumo quando estiverem perto de vencer. Pode falar assim:" }), chips(["Boleto da luz de 150 vence dia 10", "Tenho que pagar 89,90 da internet dia 15"])));
         return;
@@ -3912,7 +3930,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "10/dez/2026 (nova conta em Fixas)";
+  const APP_VERSAO = "10/dez/2026 (adicionar em todas)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
