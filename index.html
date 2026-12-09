@@ -3223,7 +3223,6 @@ window.__startSantos = () => {
         el("button", { type: "button", role: "tab", id: "seg-pagas", "aria-selected": String(cur === "pagas"), text: "Pagas", onclick: () => { subView[key] = "pagas"; renderPanel(); } }),
         el("button", { type: "button", role: "tab", id: "seg-extrato", "aria-selected": String(cur === "extrato"), text: "Extrato", onclick: () => { subView[key] = "extrato"; renderPanel(); } })));
       if (cur === "extrato") { renderExtrato(p, ABA); return; }
-      if (cur === "fixas") { renderFixas(p, ABA, key); return; }
       if (cur === "contas") renderEntradas(p, ABA);
       const all = boletos().filter((b) => (b.aba || null) === ABA);
       let open = openBoletos(ABA), future = all.filter(isFuture);
@@ -3254,7 +3253,7 @@ window.__startSantos = () => {
         if (curtas.length) p.append(el("p", { class: "est-note", text: joinPt(curtas.map((b) => b.nome)) + (curtas.length === 1 ? " é paga" : " são pagas") + " por semana ou por dia: o estimado conta só um pagamento de cada." }));
         if (semValor) p.append(el("p", { class: "est-note", text: semValor + (semValor === 1 ? " conta ainda está" : " contas ainda estão") + " sem valor e não " + (semValor === 1 ? "entra" : "entram") + " no estimado. Toque no lápis para colocar o valor." }));
       }
-      if (cur !== "contas") { /* aba Pagas: sem formulário de conta nova */ }
+      if (cur !== "contas" && cur !== "fixas") { /* aba Pagas: sem formulário de conta nova */ }
       else if (bolFormOpen) {
         const f = el("form", { class: "bform", onsubmit: async (e) => {
           e.preventDefault();
@@ -3293,6 +3292,7 @@ window.__startSantos = () => {
         return;
       }
       const bolRow = bolRowF;
+      if (cur === "fixas") { renderFixas(p, ABA, key); return; }
       if (cur === "pagas") {
         const pagas = all.filter((b) => b.pago);
         if (!pagas.length) { p.append(el("div", { class: "empty" }, el("p", { text: "Nenhuma conta paga ainda. Quando você marcar uma conta como paga, ela sai da lista e vem para cá, separada por mês." }))); return; }
@@ -3912,7 +3912,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "10/dez/2026 (toda semana)";
+  const APP_VERSAO = "10/dez/2026 (nova conta em Fixas)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
