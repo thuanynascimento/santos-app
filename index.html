@@ -589,6 +589,45 @@ body { background: linear-gradient(160deg, #1e3f4a 0%, #15303a 45%, #0c1b21 100%
 .cli-nome { margin: 0; font-size: 22px; font-weight: 700; }
 .due.pago-chip { background: rgba(76,195,138,.18); color: var(--in); }
 .bline > .nao-paguei { flex: none; align-self: center; margin-right: 10px; border: 1px solid rgba(238,138,60,.55); background: rgba(238,138,60,.12); color: var(--accent); border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+/* ---------- painel (tela grande) ---------- */
+body.painel-on .app { max-width: none !important; margin-left: calc(var(--side-w) + 24px) !important; margin-right: 24px; }
+body.painel-on #homeTop { display: none; }
+.pg-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.pg-t { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.01em; } .pg-t span { color: var(--accent); }
+.pg-sub { margin: 4px 0 0; font: 600 11.5px ui-monospace, Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); } .pg-sub b { color: var(--in); }
+.pg-p { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; color: var(--fg); text-align: left; min-width: 0; }
+.pg-lab { font: 700 10.5px ui-monospace, Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.pg-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.pg-k { display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.pg-k b { font-size: 27px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; } .pg-k b small { font-size: 13px; margin-left: 6px; }
+.pg-k b.acc, .pg-p .acc { color: var(--accent); }
+.pg-s { font: 600 11px ui-monospace, Menlo, monospace; color: var(--muted); letter-spacing: .03em; display: flex; flex-wrap: wrap; gap: 0 6px; }
+.pg-grid { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 12px; align-items: stretch; --c-ent: #30a98a; --c-sai: #e27d33; }
+.pg-des { display: flex; flex-direction: column; } .pg-des svg { margin: auto 0; } .pg-des .pg-ax { font-size: 15px; }
+.pg-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 700 13px ui-monospace, Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 10px; }
+.pg-h small { font: 600 10.5px ui-monospace, Menlo, monospace; color: var(--muted); letter-spacing: .1em; }
+.pg-leg { margin-left: auto; display: flex; gap: 14px; font: 600 11px ui-monospace, Menlo, monospace; color: var(--muted); letter-spacing: .04em; text-transform: none; } .pg-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.pg-ax { font: 600 11.5px ui-monospace, Menlo, monospace; fill: var(--muted); } .pg-ax-on { fill: var(--fg); font-weight: 700; }
+.pg-gnum { font: 700 38px Inter, system-ui, sans-serif; fill: var(--fg); }
+.pg-mini2, .pg-mini3 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .pg-mini3 { grid-template-columns: repeat(3, 1fr); }
+.pg-mini2 > div, .pg-mini3 > div, .pg-lucro { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.pg-mini2 b, .pg-mini3 b { display: block; font-size: 17px; font-weight: 700; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-lucro { margin-top: 8px; } .pg-lucro b { display: block; font-size: 22px; font-weight: 700; margin-top: 3px; }
+.pg-bars { display: flex; flex-direction: column; gap: 8px; }
+.pg-bar { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 10px; font-size: 13px; }
+.pg-trk { height: 11px; border-radius: 6px; background: rgba(130,170,185,.14); overflow: hidden; } .pg-trk i { display: block; height: 100%; border-radius: 6px; background: #e27d33; } .pg-trk i.fx { background: var(--accent); }
+.pg-bar b { font: 600 12px ui-monospace, Menlo, monospace; }
+.pg-gauge { display: grid; place-items: center; }
+.pg-list { display: flex; flex-direction: column; margin-top: 6px; }
+.pg-it { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg); text-align: left; font-size: 13.5px; cursor: pointer; }
+.pg-it:first-child { border-top: 0; }
+.pg-n { flex: 1; min-width: 0; } .pg-n small { display: block; font: 600 10.5px ui-monospace, Menlo, monospace; color: var(--muted); letter-spacing: .03em; margin-top: 2px; }
+.pg-it b { font: 700 12.5px ui-monospace, Menlo, monospace; white-space: nowrap; }
+.pg-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--accent); } .pg-dot.late { background: var(--out); } .pg-dot.ev { background: #5aa9e6; }
+.chip-st { font: 700 10.5px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; white-space: nowrap; background: rgba(238,138,60,.16); color: var(--accent); }
+.chip-st.ok { background: rgba(76,195,138,.16); color: var(--in); } .chip-st.late { background: rgba(242,101,91,.16); color: var(--out); } .chip-st.ev { background: rgba(90,169,230,.16); color: #8cc4f0; }
+.pg-trab-in { display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; } .pg-trab-in .pg-mini2 { margin-top: 0; } .pg-trab-in .pg-mini2 b { font-size: 14px; white-space: normal; overflow: visible; } .pg-lucro b { font-size: 20px; }
+.pg-fale { margin-top: 10px; border: 1px dashed rgba(238,138,60,.5); border-radius: 10px; padding: 9px 11px; font-size: 13.5px; } .pg-fale div { margin-top: 4px; } .pg-fale small { color: var(--muted); font-size: 11px; }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -3237,6 +3276,121 @@ window.__startSantos = () => {
       p.append(el("p", { class: "mov-sub", text: "Toque no lápis para editar ou marcar como paga, e no × para excluir." }));
   }
 
+  /* ---------- painel para tela grande (iPad deitado / computador). No celular nada muda. ---------- */
+  const telaGrande = () => window.innerWidth >= 1100;
+  let eraGrande = null;
+  window.addEventListener("resize", () => { const g = telaGrande(); if (g !== eraGrande) { eraGrande = g; if (tab === "inicio") renderPanel(); } });
+  function painelGrande(p) {
+    eraGrande = true;
+    const hoje = isoOf(today0()), ymA = ymNow(), [a0, b0] = monthRange(ymA);
+    const abasFin = customTabs().filter((a) => (a.tipo || "financeiro") === "financeiro");
+    const abasCli = customTabs().filter((a) => a.tipo === "clientes");
+    const caixa = (cls, ...kids) => el("div", { class: "pg-p " + (cls || "") }, ...kids);
+    const tit = (t, sub, extra) => el("div", { class: "pg-h" }, el("span", { text: t }), sub ? el("small", { text: sub }) : null, extra || null);
+    const vai = (destino) => () => setTab(destino);
+    // cabeçalho
+    const agora = new Date();
+    p.append(el("div", { class: "pg-top" },
+      el("div", {}, el("h2", { class: "pg-t" }, "Painel ", el("span", { text: "financeiro" })),
+        el("p", { class: "pg-sub" }, el("b", { text: "● ao vivo" }), " · " + agora.toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" }) + ", " + agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + " · BRL · Wise Sistemas"))));
+    // números principais
+    const kp = el("div", { class: "pg-kpis" });
+    const kpi = (lab, val, sub, cls, onclick) => el("button", { type: "button", class: "pg-p pg-k", onclick }, el("span", { class: "pg-lab", text: lab }), el("b", { class: "num " + (cls || ""), text: val }), sub ? el("span", { class: "pg-s" }, ...[].concat(sub)) : null);
+    const doMes = (aba) => { const ms = movs().filter((m) => (m.aba || null) === aba && m.em >= a0 && m.em < b0 && m.categoria !== "Ajuste"); return [ms.filter((m) => m.tipo === "entrada").reduce((x, m) => x + m.valor, 0), ms.filter((m) => m.tipo === "saida").reduce((x, m) => x + m.valor, 0)]; };
+    const subMes = (aba) => { const [e, s2] = doMes(aba); return [el("span", { class: "in", text: "+ " + fmt(e) }), " ", el("span", { class: "out", text: "− " + fmt(s2) })]; };
+    { const sd = saldo(null); kp.append(kpi("Carteira casa", fmt(sd), subMes(null), sd < 0 ? "out" : "", vai("contas"))); }
+    for (const a of abasFin) { const sd = saldo(a.id); kp.append(kpi("Carteira " + a.nome.replace(/^despesas\s+(da\s+|de\s+)?/i, "").toLowerCase(), fmt(sd), subMes(a.id), sd < 0 ? "out" : "", vai(a.id))); }
+    if (abasCli.length) { const cl = clientes().filter((c) => abasCli.some((a) => a.id === c.aba)); const v = cl.reduce((x, c) => x + cliRecebido(c) - cliCusto(c), 0); kp.append(kpi("Carteira trabalho", fmt(v), "recebido − custos dos clientes", v < 0 ? "out" : "", vai(abasCli[0].id))); }
+    const bolsMes = boletos().filter((b) => (b.aba ? abasFin.some((a) => a.id === b.aba) : true) && ((b.vence && b.vence.slice(0, 7) === ymA) || (!b.vence && !b.pago && !isFuture(b)) || (b.pago && b.pagoEm && ymOf(b.pagoEm) === ymA && (!b.vence || b.vence.slice(0, 7) <= ymA))));
+    const pagoMes = bolsMes.filter((b) => b.pago).reduce((x, b) => x + (b.valor || 0), 0), faltaMes = bolsMes.filter((b) => !b.pago).reduce((x, b) => x + (b.valor || 0), 0);
+    kp.append(kpi("Contas de " + ymLabel(ymA).split(" ")[0], fmt(pagoMes + faltaMes), [el("span", { class: "in", text: "pago " + fmt(pagoMes) }), " · ", el("span", { class: "out", text: "falta " + fmt(faltaMes) })], "acc", vai("contas")));
+    if (!(cotOk(cot) && Date.now() - cot.t < COT_TTL)) buscarCotacoes().then((c) => { if (c && tab === "inicio" && telaGrande() && !document.querySelector(".pg-cot[data-t='" + c.t + "']")) renderPanel(); });
+    if (cotOk(cot)) {
+      const pc = (d) => d.pct == null || isNaN(d.pct) ? "" : (d.pct > 0 ? " ▲ " : d.pct < 0 ? " ▼ " : " ") + pctTxt(d.pct);
+      kp.append(el("button", { type: "button", class: "pg-p pg-k pg-cot", "data-t": String(cot.t), onclick: async () => { await buscarCotacoes(true); renderPanel(); } },
+        el("span", { class: "pg-lab", text: "Cotações" }), el("b", { class: "num", text: "US$ " + fmtCot(cot.USD.v).replace("R$ ", "") }, el("small", { class: cot.USD.pct > 0 ? "out" : "in", text: pc(cot.USD) })),
+        el("span", { class: "pg-s" }, "€ " + fmtCot(cot.EUR.v).replace("R$ ", ""), el("span", { class: cot.EUR.pct > 0 ? "out" : "in", text: pc(cot.EUR) }), " · " + cotQuando(cot.USD))));
+    }
+    p.append(kp);
+    // grade
+    const g = el("div", { class: "pg-grid" });
+    // desempenho (gráfico de linhas, 6 meses)
+    const opcoes = [["casa", "Casa"], ...abasFin.map((a) => [a.id, a.nome])];
+    if (!opcoes.some(([k]) => k === desAba)) desAba = "casa";
+    const pega = (m) => m.categoria !== "Ajuste" && (desAba === "casa" ? !m.aba : m.aba === desAba);
+    const meses = []; { const [y, m] = ymA.split("-").map(Number); for (let i = 5; i >= 0; i--) meses.push(ymOf(new Date(y, m - 1 - i, 1).getTime())); }
+    const dados = meses.map((ym) => { const [x0, x1] = monthRange(ym); const ms = movs().filter((m) => pega(m) && m.em >= x0 && m.em < x1); return { ym, e: ms.filter((m) => m.tipo === "entrada").reduce((x, m) => x + m.valor, 0), s: ms.filter((m) => m.tipo === "saida").reduce((x, m) => x + m.valor, 0) }; });
+    const max = Math.max(1, ...dados.map((d) => Math.max(d.e, d.s)));
+    const passo = (() => { const br = max / 4, pot = Math.pow(10, Math.floor(Math.log10(br))); const n = br / pot; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pot; })(), topo = passo * Math.ceil(max / passo);
+    const W = 860, H = 330, L = 84, Rt = 840, T = 24, B = 290, X = (i) => L + 20 + i * ((Rt - L - 40) / 5), Y = (v) => B - (v / topo) * (B - T);
+    const NS = "http://www.w3.org/2000/svg", sv = (tag, at, txt) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); if (txt != null) n.textContent = txt; return n; };
+    const svg = sv("svg", { viewBox: "0 0 " + W + " " + H, width: "100%", role: "img", "aria-label": "Entradas e saídas dos últimos 6 meses" });
+    const defs = sv("defs", {});
+    for (const [id, c] of [["pge", "#30a98a"], ["pgs", "#e27d33"]]) { const lg = sv("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }); lg.append(sv("stop", { offset: 0, "stop-color": c, "stop-opacity": ".45" }), sv("stop", { offset: 1, "stop-color": c, "stop-opacity": "0" })); defs.append(lg); }
+    svg.append(defs);
+    for (let v = 0; v <= topo + 0.001; v += passo) { svg.append(sv("line", { x1: L, x2: Rt, y1: Y(v), y2: Y(v), stroke: v === 0 ? "rgba(130,170,185,.4)" : "rgba(130,170,185,.14)" })); svg.append(sv("text", { x: L - 8, y: Y(v) + 4, "text-anchor": "end", class: "pg-ax" }, v ? fmtCurto(v) : "0")); }
+    for (const [k, c, gid] of [["e", "#30a98a", "pge"], ["s", "#e27d33", "pgs"]]) {
+      const pts = dados.map((d, i) => X(i) + " " + Y(d[k])).join(" L");
+      svg.append(sv("path", { d: "M" + pts + " L" + X(5) + " " + B + " L" + X(0) + " " + B + "Z", fill: "url(#" + gid + ")" }));
+      svg.append(sv("path", { d: "M" + pts, fill: "none", stroke: c, "stroke-width": 3, "stroke-linejoin": "round" }));
+      dados.forEach((d, i) => { const ci = sv("circle", { cx: X(i), cy: Y(d[k]), r: i === 5 ? 5 : 3.5, fill: c }); ci.append(sv("title", {}, cap(ymLabel(d.ym, true)) + ": " + (k === "e" ? "entrou " : "saiu ") + fmt(d[k]))); svg.append(ci); });
+    }
+    dados.forEach((d, i) => svg.append(sv("text", { x: X(i), y: B + 24, "text-anchor": "middle", class: "pg-ax" + (i === 5 ? " pg-ax-on" : "") }, new Date(+d.ym.slice(0, 4), +d.ym.slice(5) - 1, 1).toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""))));
+    const ult = dados[5];
+    g.append(caixa("pg-des", tit("Desempenho", "entradas × saídas · 6 meses", el("span", { class: "pg-leg" }, el("span", {}, el("i", { class: "des-sw ent" }), "Entradas"), el("span", {}, el("i", { class: "des-sw sai" }), "Saídas"))),
+      opcoes.length > 1 ? el("div", { class: "des-filtro", style: "margin-bottom:6px" }, opcoes.map(([k, n]) => el("button", { type: "button", class: "des-chip", "aria-pressed": String(desAba === k), text: n, onclick: () => { desAba = k; renderPanel(); } }))) : null,
+      svg,
+      el("div", { class: "pg-mini3" }, el("div", {}, el("span", { class: "pg-lab", text: "Entrou no mês" }), el("b", { class: "num in", text: fmt(ult.e) })), el("div", {}, el("span", { class: "pg-lab", text: "Saiu no mês" }), el("b", { class: "num out", text: fmt(ult.s) })), el("div", {}, el("span", { class: "pg-lab", text: "Sobrou" }), el("b", { class: "num " + (ult.e - ult.s < 0 ? "out" : "in"), text: fmt(ult.e - ult.s) })))));
+    // para onde foi
+    const msM = movs().filter((m) => pega(m) && m.tipo === "saida" && m.em >= a0 && m.em < b0);
+    const porCat = {}; for (const m of msM) { const k = ehFixa(m) ? "Contas fixas" : (m.categoria || "Outros"); porCat[k] = (porCat[k] || 0) + m.valor; }
+    const cats = Object.entries(porCat).sort((x, y) => y[1] - x[1]).slice(0, 7), maxC = cats.length ? cats[0][1] : 1;
+    const tFixa = msM.filter(ehFixa).reduce((x, m) => x + m.valor, 0), tTot = msM.reduce((x, m) => x + m.valor, 0);
+    g.append(caixa("pg-cat", tit("Para onde foi o dinheiro", ymLabel(ymA).split(" ")[0] + " · " + (opcoes.find(([k]) => k === desAba) || ["", "Casa"])[1].toLowerCase()),
+      cats.length ? el("div", { class: "pg-bars" }, cats.map(([n, v]) => el("div", { class: "pg-bar" }, el("span", { text: n }), el("span", { class: "pg-trk" }, (() => { const i = el("i", { class: n === "Contas fixas" ? "fx" : "" }); i.style.width = Math.max(3, v / maxC * 100) + "%"; return i; })()), el("b", { class: "num", text: fmt(v) })))) : el("p", { class: "mov-sub", text: "Nenhum gasto neste mês ainda." }),
+      el("div", { class: "pg-mini2" }, el("div", {}, el("span", { class: "pg-lab", text: "Contas fixas pagas" }), el("b", { class: "num", text: fmt(tFixa) })), el("div", {}, el("span", { class: "pg-lab", text: "Dia a dia" }), el("b", { class: "num", text: fmt(tTot - tFixa) })))));
+    // contas fixas do mês (medidor)
+    const nP = bolsMes.filter((b) => b.pago).length, nT = bolsMes.length, frac = nT ? nP / nT : 0;
+    const gsv = sv("svg", { viewBox: "0 0 240 140", width: "220", height: "128", role: "img", "aria-label": nP + " de " + nT + " contas pagas" });
+    const arco = (f) => { const ang = Math.PI * (1 - f), x = 120 + 90 * Math.cos(ang), y = 125 - 90 * Math.sin(ang); return "M30 125 A90 90 0 0 1 " + x.toFixed(1) + " " + y.toFixed(1); };
+    gsv.append(sv("path", { d: arco(1), fill: "none", stroke: "rgba(130,170,185,.18)", "stroke-width": 18, "stroke-linecap": "round" }));
+    if (frac > 0) gsv.append(sv("path", { d: arco(Math.min(frac, 0.999)), fill: "none", stroke: "#4cc38a", "stroke-width": 18, "stroke-linecap": "round" }));
+    gsv.append(sv("text", { x: 120, y: 108, "text-anchor": "middle", class: "pg-gnum" }, nP + "/" + nT));
+    gsv.append(sv("text", { x: 120, y: 131, "text-anchor": "middle", class: "pg-ax" }, "PAGAS"));
+    const faltam = bolsMes.filter((b) => !b.pago).sort((x, y) => (x.vence || "9999") < (y.vence || "9999") ? -1 : 1).slice(0, 3);
+    g.append(caixa("pg-fix", tit("Contas fixas", ymLabel(ymA).split(" ")[0]), el("div", { class: "pg-gauge" }, gsv),
+      el("div", { class: "pg-mini2" }, el("div", {}, el("span", { class: "pg-lab", text: "Pagas" }), el("b", { class: "in", text: String(nP) })), el("div", {}, el("span", { class: "pg-lab", text: "Faltam" }), el("b", { class: "acc", text: String(nT - nP) }))),
+      el("div", { class: "pg-list" }, faltam.map((b) => { const n = b.vence ? daysUntil(b.vence) : null; return el("button", { type: "button", class: "pg-it", onclick: vai(b.aba || "contas") }, el("i", { class: "pg-dot " + (n != null && n < 0 ? "late" : "soon") }), el("span", { class: "pg-n" }, b.nome, el("small", { text: (b.vence ? (n < 0 ? "venceu " : "vence ") + fmtDue(b.vence) : "sem data") + " · " + abaNome(b.aba || null) })), el("b", { class: "num", text: b.valor ? fmt(b.valor) : "—" })); }))));
+    // trabalho
+    if (abasCli.length) {
+      const cl = clientes().filter((c) => abasCli.some((a) => a.id === c.aba));
+      const fech = cl.reduce((x, c) => x + (c.valor || 0), 0), rec = cl.reduce((x, c) => x + cliRecebido(c), 0), falta = cl.reduce((x, c) => x + cliFalta(c), 0), cus = cl.reduce((x, c) => x + cliCusto(c), 0);
+      const ord = cl.slice().sort((x, y) => { const r = (c) => ({ late: 0, soon: 1, "": 2, ok: 3 })[cliStatus(c).cls]; return r(x) - r(y); }).slice(0, 5);
+      g.append(caixa("pg-trab", tit("Trabalho", "clientes"),
+        el("div", { class: "pg-trab-in" },
+          el("div", {}, el("div", { class: "pg-mini2" }, el("div", {}, el("span", { class: "pg-lab", text: "Fechado" }), el("b", { class: "num", text: fmt(fech) })), el("div", {}, el("span", { class: "pg-lab", text: "Recebido" }), el("b", { class: "num in", text: fmt(rec) })), el("div", {}, el("span", { class: "pg-lab", text: "Falta receber" }), el("b", { class: "num " + (falta > 0 ? "out" : ""), text: fmt(falta) })), el("div", {}, el("span", { class: "pg-lab", text: "Custos" }), el("b", { class: "num", text: fmt(cus) }))),
+            el("div", { class: "pg-lucro" }, el("span", { class: "pg-lab", text: "Lucro (fechado − custos)" }), el("b", { class: "num " + (fech - cus < 0 ? "out" : "in"), text: fmt(fech - cus) }))),
+          el("div", { class: "pg-list" }, cl.length ? ord.map((c) => { const st = cliStatus(c); return el("button", { type: "button", class: "pg-it", onclick: () => { cliAberto[c.aba] = c.id; setTab(c.aba); } }, el("span", { class: "pg-n" }, c.nome, el("small", { text: (c.vence ? "paga " + fmtDue(c.vence) : "sem data") + (cliCusto(c) ? " · custos " + fmt(cliCusto(c)) : "") })), el("span", { class: "chip-st " + (st.cls || "soon"), text: st.cls === "ok" ? "pago" : st.cls === "late" ? "atrasado" : c.valor ? "falta " + fmt(cliFalta(c)) : "sem valor" })); }) : el("p", { class: "mov-sub", text: "Nenhum cliente ainda. Diga: novo cliente Maria 3 mil." })))));
+    }
+    // próximos 7 dias: contas + agenda
+    const lim = addDays(hoje, 7), hid = new Set(config().hidden || []);
+    const prox = boletos().filter((b) => !b.pago && b.vence && b.vence <= lim && (b.aba ? isCustom(b.aba) : !hid.has("contas"))).map((b) => ({ d: b.vence, b }))
+      .concat(ocorrencias(hoje, lim).map((o) => ({ d: o.data, o }))).sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0)).slice(0, 7);
+    g.append(caixa("pg-prox", tit("Próximos 7 dias", "contas e agenda"),
+      prox.length ? el("div", { class: "pg-list" }, prox.map((x) => x.b
+        ? el("button", { type: "button", class: "pg-it", onclick: vai(x.b.aba || "contas") }, el("i", { class: "pg-dot " + (daysUntil(x.d) < 0 ? "late" : "soon") }), el("span", { class: "pg-n" }, x.b.nome, el("small", { text: (daysUntil(x.d) < 0 ? "venceu " + fmtDue(x.d) : diaLabel(x.d).toLowerCase()) + " · " + abaNome(x.b.aba || null) + (x.b.parcelas ? " · " + parcLabel(x.b) : "") })), el("b", { class: "num", text: x.b.valor ? fmt(x.b.valor) : "—" }))
+        : el("button", { type: "button", class: "pg-it", onclick: vai(x.o.ev.aba || "agenda") }, el("i", { class: "pg-dot ev" }), el("span", { class: "pg-n" }, x.o.ev.titulo, el("small", { text: diaLabel(x.d).toLowerCase() + (x.o.ev.hora ? " · " + x.o.ev.hora : "") })), el("span", { class: "chip-st ev", text: "agenda" })))) : el("p", { class: "mov-sub", text: "Nada vencendo nem marcado nos próximos 7 dias." })));
+    // listas
+    const listas = [];
+    if (!hid.has("mercado")) { const n = items().filter((i) => !i.feito).length; listas.push(["Mercado", sharedCol ? "compartilhada" : "só você", n ? n + (n === 1 ? " item" : " itens") : "vazia", "mercado", n ? "soon" : "ok"]); }
+    for (const a of customTabs().filter((x) => x.tipo === "lista")) { const n = notas(a.id).filter((x) => !x.feito).length; listas.push([a.nome, a.codigo ? "compartilhada" : "só você", n ? n + (n === 1 ? " item" : " itens") : "vazia", a.id, n ? "soon" : "ok"]); }
+    for (const a of customTabs().filter((x) => x.tipo === "lembretes")) { const n = alertasAtivos().filter((x) => x.ev.aba === a.id).length; listas.push([a.nome, "lembretes", n ? n + " avisos" : "em dia", a.id, n ? "soon" : "ok"]); }
+    g.append(caixa("pg-lis", tit("Listas", "compras e lembretes"),
+      el("div", { class: "pg-list" }, listas.map(([n, sub, ch, dest, cls]) => el("button", { type: "button", class: "pg-it", onclick: vai(dest) }, el("span", { class: "pg-n" }, n, el("small", { text: sub })), el("span", { class: "chip-st " + cls, text: ch })))),
+      el("div", { class: "pg-fale" }, el("span", { class: "pg-lab", text: "Fale com o Santos" }), el("div", { text: "“gastei 30 no almoço”" }), el("small", { text: "use a caixa de baixo ou o microfone do teclado" }))));
+    p.append(g);
+  }
+
   /* ---------- carteiras na tela inicial (casa + cada aba de gastos e entradas) ---------- */
   function carteirasCard() {
     const lista = [[null, "Carteira casa", "contas"], ...customTabs().filter((a) => (a.tipo || "financeiro") === "financeiro").map((a) => [a.id, "Carteira " + a.nome.replace(/^despesas\s+(da\s+|de\s+)?/i, "").toLowerCase(), a.id])];
@@ -3422,6 +3576,8 @@ window.__startSantos = () => {
   }
   function renderPanelInner() {
     const p = $("panel"); p.replaceChildren();
+    document.body.classList.toggle("painel-on", tab === "inicio" && telaGrande());
+    if (tab === "inicio" && telaGrande()) { painelGrande(p); return; }
     if (tab === "inicio") {
       const fx = cotacoesCard(); if (fx) p.append(fx);
       p.append(carteirasCard());
@@ -3715,7 +3871,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "8/dez/2026 (não paguei)";
+  const APP_VERSAO = "9/dez/2026 (painel)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
