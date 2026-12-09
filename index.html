@@ -634,6 +634,9 @@ body.painel-on #homeTop { display: none; }
 .add-bar .ab-conta { border-color: rgba(238,138,60,.55); color: var(--accent); background: rgba(238,138,60,.10); }
 .add-bar .ab-ent { border-color: rgba(76,195,138,.5); color: var(--in); background: rgba(76,195,138,.10); }
 .add-bar .ab-sai { border-color: rgba(242,101,91,.5); color: var(--out); background: rgba(242,101,91,.10); }
+.wal-est.est-solo { margin-left: 0; align-items: flex-start; text-align: left; flex-direction: row; flex-wrap: wrap; gap: 4px 14px; align-self: stretch; }
+.wal-est.est-solo .label { width: 100%; }
+.seg button { white-space: nowrap; padding: 9px 4px; font-size: 14px; }
 </style>
 
 <aside class="side" id="side" aria-label="Abas"></aside>
@@ -2976,7 +2979,7 @@ window.__startSantos = () => {
     const fixas = todasFixas.filter((b) => !b.pago)
       .sort((x, y) => (x.pago === y.pago ? 0 : x.pago ? 1 : -1) || ((x.vence || "9999") < (y.vence || "9999") ? -1 : (x.vence || "9999") > (y.vence || "9999") ? 1 : x.criado - y.criado));
     const movDeFixa = new Set();
-    if (fixas.length) {
+    if (false && fixas.length) {
       const pagas = todasFixas.filter((b) => b.pago);
       p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas fixas a pagar em " + ymLabel(selMonth) }), el("span", { class: "mov-sub", text: pagas.length + " de " + todasFixas.length + " pagas" })));
       const box = el("div", { class: "list" });
@@ -3004,7 +3007,7 @@ window.__startSantos = () => {
       p.append(box);
     }
   }
-  function renderEntradas(p, ABA) {
+  function renderEntradas(p, ABA, soCarteira) {
     const cw = carteira(ABA), sd = saldo(ABA);
     const wal = el("div", { class: "wallet tabwallet" },
       el("div", { class: "wal-head" }, el("div", { class: "label", text: "Na carteira" + (ABA ? " · " + abaNome(ABA) : " · casa") }), eyeBtn("eye-btn")),
@@ -3021,6 +3024,7 @@ window.__startSantos = () => {
       cartEdit === (ABA || "casa") ? el("span") : el("button", { type: "button", class: "link-btn", text: "Ajustar valor da carteira", onclick: () => { cartEdit = ABA || "casa"; renderPanel(); setTimeout(() => { try { $("cartInput").focus(); } catch {} }, 30); } }),
       el("div", { class: "wal-est", hidden: true })));
     p.append(wal);
+    if (soCarteira) return;
     const [a0, b0] = monthRange(selMonth);
     const ms = movs().filter((m) => (m.aba || null) === ABA && m.em >= a0 && m.em < b0);
     const ent = ms.filter((m) => m.tipo === "entrada"), sai = ms.filter((m) => m.tipo === "saida");
@@ -3235,12 +3239,11 @@ window.__startSantos = () => {
       const key = ABA || "contas";
       const cur = subView[key] || "contas";
       p.append(el("div", { class: "seg", role: "tablist" },
-        el("button", { type: "button", role: "tab", id: "seg-contas", "aria-selected": String(cur === "contas"), text: "Contas", onclick: () => { subView[key] = "contas"; renderPanel(); } }),
+        el("button", { type: "button", role: "tab", id: "seg-contas", "aria-selected": String(cur === "contas"), text: "A pagar", onclick: () => { subView[key] = "contas"; renderPanel(); } }),
         el("button", { type: "button", role: "tab", id: "seg-fixas", "aria-selected": String(cur === "fixas"), text: "Fixas", onclick: () => { subView[key] = "fixas"; renderPanel(); } }),
         el("button", { type: "button", role: "tab", id: "seg-pagas", "aria-selected": String(cur === "pagas"), text: "Pagas", onclick: () => { subView[key] = "pagas"; renderPanel(); } }),
         el("button", { type: "button", role: "tab", id: "seg-extrato", "aria-selected": String(cur === "extrato"), text: "Extrato", onclick: () => { subView[key] = "extrato"; renderPanel(); } })));
-      if (cur === "pagas" || cur === "extrato") barraAdicionar(p, ABA);
-      if (cur === "contas") renderEntradas(p, ABA);
+      if (cur === "pagas") barraAdicionar(p, ABA);
       const all = boletos().filter((b) => (b.aba || null) === ABA);
       let open = openBoletos(ABA), future = all.filter(isFuture);
       const ymCount0 = {}; for (const b of open) if (b.vence) ymCount0[b.vence.slice(0, 7)] = (ymCount0[b.vence.slice(0, 7)] || 0) + 1;
@@ -3258,7 +3261,8 @@ window.__startSantos = () => {
       if (cur === "contas" && mesLista.length) p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas de " + ymLabel(ymLista) })));
       if (cur === "contas" && (mesLista.length || paidNow.length)) {
         const estTot = total + totPago;
-        const slot = p.querySelector(".wal-est");
+        let slot = p.querySelector(".wal-est");
+        if (!slot) { slot = el("div", { class: "wal-est est-solo" }); p.append(slot); }
         if (slot) {
           slot.hidden = false;
           slot.append(el("span", { class: "label", text: "Estimado " + ymLabel(ymLista).split(" ")[0] }),
@@ -3304,7 +3308,7 @@ window.__startSantos = () => {
       } else if (cur === "contas" || cur === "fixas") {
         p.append(el("button", { type: "button", class: "add-main", id: "novaConta", text: "+ Nova conta", onclick: () => { bolFormOpen = true; renderPanel(); setTimeout(() => { try { $("bNome").focus(); } catch {} }, 30); } }));
       }
-      if (cur === "extrato") { renderExtrato(p, ABA); return; }
+      if (cur === "extrato") { renderEntradas(p, ABA, true); barraAdicionar(p, ABA); renderExtrato(p, ABA); return; }
       if (!all.length) {
         p.append(el("div", { class: "empty" }, el("p", { text: "Anote aqui os boletos que você precisa pagar. Eu aviso no Resumo quando estiverem perto de vencer. Pode falar assim:" }), chips(["Boleto da luz de 150 vence dia 10", "Tenho que pagar 89,90 da internet dia 15"])));
         return;
@@ -3930,7 +3934,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "10/dez/2026 (adicionar em todas)";
+  const APP_VERSAO = "11/dez/2026 (abas separadas)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
@@ -3974,6 +3978,21 @@ window.__startSantos = () => {
     const c = config();
     await put("config", { kind: "config", hidden: c.hidden || [], abas: c.abas || [], seeds: [...new Set([...(c.seeds || []), ID])], nomes: c.nomes || {} });
   }
+  // Conserto: conta marcada como paga (a partir de dez/2026) sem o valor no extrato -> lança a saída
+  let pagasFeito = false;
+  async function consertarPagas() {
+    if (pagasFeito || !privDocs || !privDocs.config) return; pagasFeito = true;
+    const desde = new Date(2026, 11, 1).getTime();
+    for (const b of boletos()) {
+      if (!b.pago || !(b.valor > 0) || !privDocs[b.id]) continue;
+      const quando = b.pagoEm || 0;
+      if (quando < desde) continue;
+      if (b.movId && docs[b.movId]) continue;
+      const mid = newId("m");
+      await put(mid, { kind: "mov", tipo: "saida", valor: Math.round(b.valor * 100) / 100, categoria: "Contas fixas", descricao: b.nome, em: quando, criado: quando, aba: b.aba || null });
+      await put(b.id, { ...bolBody(b), movId: mid });
+    }
+  }
   async function boot() {
     const c = window.claude;
     if (!c || typeof c.use !== "function") { toastStatus("Modo de teste: os dados ficam só neste aparelho."); runSeeds(); return; }
@@ -4009,7 +4028,7 @@ window.__startSantos = () => {
           for (const d of snap.docs) next[d.id] = d.data();
           privDocs = next; mergeDocs();
           conectarLista(); conectarAbas();
-          if (!snap.metadata.fromCache) { clearTimeout(timer); toastStatus(""); setTimeout(runSeeds, 0); setTimeout(limparSoltos, 1500); setTimeout(fixarCarteiras, 1800); setTimeout(resgatarAbas, 1200); setTimeout(criarAbaTrabalho, 2200); setTimeout(semanaisNaSexta, 2600); }
+          if (!snap.metadata.fromCache) { clearTimeout(timer); toastStatus(""); setTimeout(runSeeds, 0); setTimeout(limparSoltos, 1500); setTimeout(fixarCarteiras, 1800); setTimeout(resgatarAbas, 1200); setTimeout(criarAbaTrabalho, 2200); setTimeout(semanaisNaSexta, 2600); setTimeout(consertarPagas, 3000); }
           if (first) {
             first = false;
             // leva para a nuvem o que foi anotado antes neste aparelho
