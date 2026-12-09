@@ -2971,14 +2971,7 @@ window.__startSantos = () => {
       const pagas = todasFixas.filter((b) => b.pago);
       p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas fixas a pagar em " + ymLabel(selMonth) }), el("span", { class: "mov-sub", text: pagas.length + " de " + todasFixas.length + " pagas" })));
       const box = el("div", { class: "list" });
-      for (const b of fixas) {
-        const sub = b.pago ? "Pago em " + (b.pagoEm ? new Date(b.pagoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "—") : b.vence ? "Vence " + fmtDue(b.vence) : "Sem data";
-        box.append(el("div", { class: "bline" + (b.pago ? " pago" : "") },
-          el("button", { type: "button", class: "mov", onclick: () => { subView[ABA || "contas"] = b.pago ? "pagas" : "contas"; openBol = b.id; renderPanel(); } },
-            el("span", { class: "mov-ico " + (b.pago ? "in" : "wallet-ico"), text: b.pago ? "✓" : "$", "aria-hidden": "true" }),
-            el("span", { class: "mov-main" }, el("div", { class: "mov-desc", text: b.nome }), el("div", { class: "mov-sub", text: sub })),
-            el("span", { class: "mov-val num" + (b.valor ? "" : " mov-sub") }, b.valor ? fmt(b.valor) : b.pago ? "Quitado" : "Sem valor"))));
-      }
+      for (const b of fixas) box.append(...bolRowF(b));
       p.append(box);
     }
     const avulsos = ofM.filter((m) => !movDeFixa.has(m.id));
@@ -3091,122 +3084,7 @@ window.__startSantos = () => {
     return box;
   }
 
-  // Aba "Fixas": todas as contas fixas da aba, uma linha por conta, com a situação deste mês
-  function renderFixas(p, ABA, key) {
-    const ymA = ymNow();
-    const todas = boletos().filter((b) => (b.aba || null) === ABA);
-    const grupos = {};
-    for (const b of todas) { const k = norm(b.nome); (grupos[k] = grupos[k] || []).push(b); }
-    const linhas = Object.values(grupos).map((lst) => {
-      const doMes = lst.filter((b) => b.vence && b.vence.slice(0, 7) === ymA);
-      const pagaMes = doMes.find((b) => b.pago) || lst.find((b) => b.pago && b.pagoEm && ymOf(b.pagoEm) === ymA && (!b.vence || b.vence.slice(0, 7) <= ymA));
-      const abertas = lst.filter((b) => !b.pago).sort((x, y) => ((x.vence || "9999") < (y.vence || "9999") ? -1 : 1));
-      const atual = pagaMes || doMes.find((b) => !b.pago) || abertas[0] || lst.slice().sort((x, y) => (y.pagoEm || 0) - (x.pagoEm || 0))[0];
-      const prox = abertas.find((b) => b !== atual);
-      return { atual, prox, paga: !!(pagaMes && atual === pagaMes) };
-    }).filter((x) => x.atual);
-    const dia = (b) => b.vence ? +b.vence.slice(8, 10) : 99;
-    linhas.sort((x, y) => dia(x.atual) - dia(y.atual) || norm(x.atual.nome).localeCompare(norm(y.atual.nome)));
-    if (!linhas.length) { p.append(el("div", { class: "empty" }, el("p", { text: "Nenhuma conta fixa ainda. Toque em Contas e depois em + Nova conta, ou diga: boleto da luz de 150 vence dia 10." }))); return; }
-    const mensal = linhas.filter((x) => x.atual.repete !== "anual").reduce((t, x) => t + (x.atual.valor || 0) * (x.atual.repete === "semanal" ? 4 : x.atual.repete === "diaria" ? 30 : 1), 0);
-    const nPagas = linhas.filter((x) => x.paga).length;
-    p.append(el("div", { class: "split-fixa" },
-      el("div", {}, el("span", { class: "label", text: "Total das fixas por mês" }), el("b", { class: "num", text: fmt(mensal) })),
-      el("div", {}, el("span", { class: "label", text: "Pagas em " + ymLabel(ymA).split(" ")[0] }), el("b", { class: "num", text: nPagas + " de " + linhas.length }))));
-    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Todas as contas fixas" }), el("span", { class: "mov-sub", text: linhas.length + (linhas.length === 1 ? " conta" : " contas") + " · toque para abrir" })));
-    const box = el("div", { class: "list" });
-    for (const { atual: b, prox, paga } of linhas) {
-      const freq = b.repete === "anual" ? "todo ano" : b.repete === "semanal" ? "toda semana" : b.repete === "diaria" ? "todo dia" : b.vence ? "todo dia " + dia(b) : "todo mês";
-      let st, cls;
-      if (paga) { st = "Paga em " + (b.pagoEm ? new Date(b.pagoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "—"); cls = "ok"; }
-      else if (b.vence && daysUntil(b.vence) < 0) { st = "Atrasada · venceu " + fmtDue(b.vence); cls = "late"; }
-      else if (b.vence) { st = (isFuture(b) ? "Próxima " : "Vence ") + fmtDue(b.vence); cls = "soon"; }
-      else { st = "Sem data"; cls = ""; }
-      box.append(el("div", { class: "bline" + (paga ? " pago" : "") }, el("button", { type: "button", class: "mov", onclick: () => { subView[key] = paga ? "pagas" : "contas"; openBol = b.id; renderPanel(); } },
-        el("span", { class: "mov-ico " + (paga ? "in" : "wallet-ico"), text: paga ? "✓" : "$", "aria-hidden": "true" }),
-        el("span", { class: "mov-main" }, el("div", { class: "mov-desc", text: b.nome }),
-          el("div", { class: "bol-sub" }, el("span", { class: "due " + (cls === "late" ? "late" : cls === "ok" ? "pago-chip" : "soon"), text: st }), el("span", { class: "mov-sub", text: " " + freq + (b.parcelas ? " · " + parcLabel(b) : "") + (paga && prox && prox.vence ? " · próxima " + fmtDue(prox.vence) : "") }))),
-        el("span", { class: "mov-val num" + (b.valor ? "" : " mov-sub") }, b.valor ? fmt(b.valor) : "Sem valor", b.valor && FREQ_UN[b.repete] ? el("small", { class: "per", text: "por " + (b.repete === "semanal" ? "semana" : "dia") }) : null))));
-    }
-    p.append(box);
-    p.append(el("p", { class: "mov-sub", text: "Verde = já paga neste mês. Para pagar, editar ou excluir, toque na conta. O que foi pago e gasto no mês fica em Extrato." }));
-  }
-
-  function renderContasPanel(p, ABA) {
-      const key = ABA || "contas";
-      const cur = subView[key] || "contas";
-      p.append(el("div", { class: "seg", role: "tablist" },
-        el("button", { type: "button", role: "tab", id: "seg-contas", "aria-selected": String(cur === "contas"), text: "Contas", onclick: () => { subView[key] = "contas"; renderPanel(); } }),
-        el("button", { type: "button", role: "tab", id: "seg-fixas", "aria-selected": String(cur === "fixas"), text: "Fixas", onclick: () => { subView[key] = "fixas"; renderPanel(); } }),
-        el("button", { type: "button", role: "tab", id: "seg-pagas", "aria-selected": String(cur === "pagas"), text: "Pagas", onclick: () => { subView[key] = "pagas"; renderPanel(); } }),
-        el("button", { type: "button", role: "tab", id: "seg-extrato", "aria-selected": String(cur === "extrato"), text: "Extrato", onclick: () => { subView[key] = "extrato"; renderPanel(); } })));
-      if (cur === "extrato") { renderExtrato(p, ABA); return; }
-      if (cur === "fixas") { renderFixas(p, ABA, key); return; }
-      if (cur === "contas") renderEntradas(p, ABA);
-      const all = boletos().filter((b) => (b.aba || null) === ABA);
-      let open = openBoletos(ABA), future = all.filter(isFuture);
-      const ymCount0 = {}; for (const b of open) if (b.vence) ymCount0[b.vence.slice(0, 7)] = (ymCount0[b.vence.slice(0, 7)] || 0) + 1;
-      const ymCiclo = Object.keys(ymCount0).sort((a, b) => ymCount0[b] - ymCount0[a] || (a < b ? -1 : 1))[0] || ymNow();
-      const doMes = future.filter((b) => b.vence && b.vence.slice(0, 7) <= ymCiclo);
-      open = open.concat(doMes); future = future.filter((b) => !doMes.includes(b));
-      const paidNow = all.filter((b) => b.pago && (b.vence ? b.vence.slice(0, 7) === ymCiclo : (b.pagoEm && ymOf(b.pagoEm) === ymNow())));
-      const paid = all.filter((b) => b.pago && !paidNow.includes(b)).sort((a, b) => (b.pagoEm || 0) - (a.pagoEm || 0)).slice(0, 20);
-      const byDue = (a, b) => ((a.vence || "9999") < (b.vence || "9999") ? -1 : (a.vence || "9999") > (b.vence || "9999") ? 1 : a.criado - b.criado);
-      const mesLista = open.slice().sort(byDue);
-      const totPago = paidNow.reduce((x, b) => x + (b.valor || 0), 0);
-      const total = open.reduce((s, b) => s + (b.valor || 0), 0);
-      const semValor = open.filter((b) => !b.valor).length;
-      const ymLista = ymCiclo;
-      if (cur === "contas" && mesLista.length) p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas de " + ymLabel(ymLista) })));
-      if (cur === "contas" && (mesLista.length || paidNow.length)) {
-        const estTot = total + totPago;
-        const slot = p.querySelector(".wal-est");
-        if (slot) {
-          slot.hidden = false;
-          slot.append(el("span", { class: "label", text: "Estimado " + ymLabel(ymLista).split(" ")[0] }),
-            el("b", { class: "num", text: fmt(estTot) }),
-            el("span", { class: "wal-est-sub num" }, el("span", { class: "in", text: "pago " + fmt(totPago) })),
-            el("span", { class: "wal-est-sub num" }, el("span", { class: "out", text: "falta " + fmt(total) })));
-        }
-        const curtas = open.filter((b) => b.repete === "semanal" || b.repete === "diaria");
-        if (curtas.length) p.append(el("p", { class: "est-note", text: joinPt(curtas.map((b) => b.nome)) + (curtas.length === 1 ? " é paga" : " são pagas") + " por semana ou por dia: o estimado conta só um pagamento de cada." }));
-        if (semValor) p.append(el("p", { class: "est-note", text: semValor + (semValor === 1 ? " conta ainda está" : " contas ainda estão") + " sem valor e não " + (semValor === 1 ? "entra" : "entram") + " no estimado. Toque no lápis para colocar o valor." }));
-      }
-      if (cur !== "contas") { /* aba Pagas: sem formulário de conta nova */ }
-      else if (bolFormOpen) {
-        const f = el("form", { class: "bform", onsubmit: async (e) => {
-          e.preventDefault();
-          const nome = $("bNome").value.trim(), vv = findValue(norm($("bValor").value).replace(/^r\$\s*/, "")), vence = $("bVence").value || null, cod = $("bCod").value.trim();
-          if (!nome) { $("bNome").focus(); return; }
-          if (!vv || !(vv.v > 0)) { $("bValor").focus(); return; }
-          const file = $("bFile") && $("bFile").files && $("bFile").files[0];
-          const pt = parseInt($("bParcTot").value, 10), pa = parseInt($("bParcAt").value, 10) || 1;
-          const obsNova = ($("bObs") && $("bObs").value.trim().slice(0, 1000)) || "";
-          const newBid = await addBoleto(cap(nome), vv.v, vence, cod, Object.assign({ obs: obsNova, aba: ABA, repete: ($("bFreq") && $("bFreq").value) || null }, pt >= 2 ? { parcelas: pt, parcela: Math.min(Math.max(1, pa), pt) } : {}));
-          bolFormOpen = false; renderPanel();
-          if (file) { const b0 = boletos().find((x) => x.id === newBid); if (b0) await attachToBoleto(b0, file); }
-          pushChat("santos", "Anotei o boleto " + nome.toLowerCase() + ": " + fmt(vv.v) + (vence ? ", vence " + fmtDue(vence) : "") + ".");
-        } },
-          el("p", { class: "edit-title", text: "Nova conta" }),
-          el("label", { class: "full" }, "Nome da conta", el("input", { id: "bNome", type: "text", placeholder: "Ex.: Luz, Internet, Cartão" })),
-          el("label", {}, "Valor", el("input", { id: "bValor", type: "text", inputmode: "decimal", placeholder: "150,00" })),
-          el("label", {}, "Vencimento", el("input", { id: "bVence", type: "date" })),
-          el("label", {}, "Parcelas (opcional)", el("input", { id: "bParcTot", type: "number", inputmode: "numeric", min: "2", max: "999", placeholder: "Ex.: 50" })),
-          el("label", {}, "Esta é a parcela nº", el("input", { id: "bParcAt", type: "number", inputmode: "numeric", min: "1", max: "999", placeholder: "1" })),
-          el("label", { class: "full" }, "Pagamento (frequência)", freqSelect("bFreq", "mensal")),
-          assetsNs ? el("label", { class: "full" }, "PDF ou foto do boleto (opcional)", el("input", { id: "bFile", type: "file", accept: "application/pdf,image/*", class: "file-in" })) : null,
-          el("label", { class: "full" }, "Informações (opcional, ficam para todo mês)", el("textarea", { id: "bObs", rows: "3", maxlength: "1000", placeholder: "Uma por linha. Ex.: Unidade consumidora: 12345678", style: "background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--fg);width:100%;min-height:96px;resize:vertical;font-family:inherit" })),
-          el("label", { class: "full" }, "Código do boleto (opcional)", el("input", { id: "bCod", type: "text", inputmode: "numeric", placeholder: "Cole a linha digitável para copiar na hora de pagar" })),
-          el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { bolFormOpen = false; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar boleto" })));
-        p.append(f);
-      } else {
-        p.append(el("button", { type: "button", class: "add-main", id: "novaConta", text: "+ Nova conta", onclick: () => { bolFormOpen = true; renderPanel(); setTimeout(() => { try { $("bNome").focus(); } catch {} }, 30); } }));
-      }
-      if (!all.length) {
-        p.append(el("div", { class: "empty" }, el("p", { text: "Anote aqui os boletos que você precisa pagar. Eu aviso no Resumo quando estiverem perto de vencer. Pode falar assim:" }), chips(["Boleto da luz de 150 vence dia 10", "Tenho que pagar 89,90 da internet dia 15"])));
-        return;
-      }
-      const bolRow = (b) => {
+  const bolRowF = (b) => {
         const info = dueInfo(b), open_ = openBol === b.id;
         const row = el("button", { type: "button", class: "mov", "aria-expanded": String(open_), onclick: () => { openBol = open_ ? null : b.id; renderPanel(); } },
           el("span", { class: "mov-ico " + (b.pago ? "in" : "wallet-ico"), text: b.pago ? "✓" : "$", "aria-hidden": "true" }),
@@ -3295,6 +3173,110 @@ window.__startSantos = () => {
         acts.append(el("button", { type: "button", class: "danger", text: "Excluir conta", onclick: () => { confirmBol = b.id; renderPanel(); } }));
         return [...out, acts];
       };
+  // Aba "Fixas": todas as contas fixas da aba, uma linha por conta, com a situação deste mês
+  function renderFixas(p, ABA, key) {
+    const ymA = ymNow();
+    const todas = boletos().filter((b) => (b.aba || null) === ABA);
+    const grupos = {};
+    for (const b of todas) { const k = norm(b.nome); (grupos[k] = grupos[k] || []).push(b); }
+    const linhas = Object.values(grupos).map((lst) => {
+      const doMes = lst.filter((b) => b.vence && b.vence.slice(0, 7) === ymA);
+      const pagaMes = doMes.find((b) => b.pago) || lst.find((b) => b.pago && b.pagoEm && ymOf(b.pagoEm) === ymA && (!b.vence || b.vence.slice(0, 7) <= ymA));
+      const abertas = lst.filter((b) => !b.pago).sort((x, y) => ((x.vence || "9999") < (y.vence || "9999") ? -1 : 1));
+      const atual = pagaMes || doMes.find((b) => !b.pago) || abertas[0] || lst.slice().sort((x, y) => (y.pagoEm || 0) - (x.pagoEm || 0))[0];
+      const prox = abertas.find((b) => b !== atual);
+      return { atual, prox, paga: !!(pagaMes && atual === pagaMes) };
+    }).filter((x) => x.atual);
+    const dia = (b) => b.vence ? +b.vence.slice(8, 10) : 99;
+    linhas.sort((x, y) => dia(x.atual) - dia(y.atual) || norm(x.atual.nome).localeCompare(norm(y.atual.nome)));
+    if (!linhas.length) { p.append(el("div", { class: "empty" }, el("p", { text: "Nenhuma conta fixa ainda. Toque em Contas e depois em + Nova conta, ou diga: boleto da luz de 150 vence dia 10." }))); return; }
+    const mensal = linhas.filter((x) => x.atual.repete !== "anual").reduce((t, x) => t + (x.atual.valor || 0) * (x.atual.repete === "semanal" ? 4 : x.atual.repete === "diaria" ? 30 : 1), 0);
+    const nPagas = linhas.filter((x) => x.paga).length;
+    p.append(el("div", { class: "split-fixa" },
+      el("div", {}, el("span", { class: "label", text: "Total das fixas por mês" }), el("b", { class: "num", text: fmt(mensal) })),
+      el("div", {}, el("span", { class: "label", text: "Pagas em " + ymLabel(ymA).split(" ")[0] }), el("b", { class: "num", text: nPagas + " de " + linhas.length }))));
+    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Todas as contas fixas" }), el("span", { class: "mov-sub", text: linhas.length + (linhas.length === 1 ? " conta" : " contas") + " · toque para abrir aqui" })));
+    const box = el("div", { class: "list" });
+    for (const { atual: b } of linhas) box.append(...bolRowF(b));
+    p.append(box);
+    p.append(el("p", { class: "mov-sub", text: "Verde = já paga neste mês. Toque na conta para pagar, editar ou marcar Não paguei. O que foi pago e gasto no mês fica em Extrato." }));
+  }
+
+  function renderContasPanel(p, ABA) {
+      const key = ABA || "contas";
+      const cur = subView[key] || "contas";
+      p.append(el("div", { class: "seg", role: "tablist" },
+        el("button", { type: "button", role: "tab", id: "seg-contas", "aria-selected": String(cur === "contas"), text: "Contas", onclick: () => { subView[key] = "contas"; renderPanel(); } }),
+        el("button", { type: "button", role: "tab", id: "seg-fixas", "aria-selected": String(cur === "fixas"), text: "Fixas", onclick: () => { subView[key] = "fixas"; renderPanel(); } }),
+        el("button", { type: "button", role: "tab", id: "seg-pagas", "aria-selected": String(cur === "pagas"), text: "Pagas", onclick: () => { subView[key] = "pagas"; renderPanel(); } }),
+        el("button", { type: "button", role: "tab", id: "seg-extrato", "aria-selected": String(cur === "extrato"), text: "Extrato", onclick: () => { subView[key] = "extrato"; renderPanel(); } })));
+      if (cur === "extrato") { renderExtrato(p, ABA); return; }
+      if (cur === "fixas") { renderFixas(p, ABA, key); return; }
+      if (cur === "contas") renderEntradas(p, ABA);
+      const all = boletos().filter((b) => (b.aba || null) === ABA);
+      let open = openBoletos(ABA), future = all.filter(isFuture);
+      const ymCount0 = {}; for (const b of open) if (b.vence) ymCount0[b.vence.slice(0, 7)] = (ymCount0[b.vence.slice(0, 7)] || 0) + 1;
+      const ymCiclo = Object.keys(ymCount0).sort((a, b) => ymCount0[b] - ymCount0[a] || (a < b ? -1 : 1))[0] || ymNow();
+      const doMes = future.filter((b) => b.vence && b.vence.slice(0, 7) <= ymCiclo);
+      open = open.concat(doMes); future = future.filter((b) => !doMes.includes(b));
+      const paidNow = all.filter((b) => b.pago && (b.vence ? b.vence.slice(0, 7) === ymCiclo : (b.pagoEm && ymOf(b.pagoEm) === ymNow())));
+      const paid = all.filter((b) => b.pago && !paidNow.includes(b)).sort((a, b) => (b.pagoEm || 0) - (a.pagoEm || 0)).slice(0, 20);
+      const byDue = (a, b) => ((a.vence || "9999") < (b.vence || "9999") ? -1 : (a.vence || "9999") > (b.vence || "9999") ? 1 : a.criado - b.criado);
+      const mesLista = open.slice().sort(byDue);
+      const totPago = paidNow.reduce((x, b) => x + (b.valor || 0), 0);
+      const total = open.reduce((s, b) => s + (b.valor || 0), 0);
+      const semValor = open.filter((b) => !b.valor).length;
+      const ymLista = ymCiclo;
+      if (cur === "contas" && mesLista.length) p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Contas de " + ymLabel(ymLista) })));
+      if (cur === "contas" && (mesLista.length || paidNow.length)) {
+        const estTot = total + totPago;
+        const slot = p.querySelector(".wal-est");
+        if (slot) {
+          slot.hidden = false;
+          slot.append(el("span", { class: "label", text: "Estimado " + ymLabel(ymLista).split(" ")[0] }),
+            el("b", { class: "num", text: fmt(estTot) }),
+            el("span", { class: "wal-est-sub num" }, el("span", { class: "in", text: "pago " + fmt(totPago) })),
+            el("span", { class: "wal-est-sub num" }, el("span", { class: "out", text: "falta " + fmt(total) })));
+        }
+        const curtas = open.filter((b) => b.repete === "semanal" || b.repete === "diaria");
+        if (curtas.length) p.append(el("p", { class: "est-note", text: joinPt(curtas.map((b) => b.nome)) + (curtas.length === 1 ? " é paga" : " são pagas") + " por semana ou por dia: o estimado conta só um pagamento de cada." }));
+        if (semValor) p.append(el("p", { class: "est-note", text: semValor + (semValor === 1 ? " conta ainda está" : " contas ainda estão") + " sem valor e não " + (semValor === 1 ? "entra" : "entram") + " no estimado. Toque no lápis para colocar o valor." }));
+      }
+      if (cur !== "contas") { /* aba Pagas: sem formulário de conta nova */ }
+      else if (bolFormOpen) {
+        const f = el("form", { class: "bform", onsubmit: async (e) => {
+          e.preventDefault();
+          const nome = $("bNome").value.trim(), vv = findValue(norm($("bValor").value).replace(/^r\$\s*/, "")), vence = $("bVence").value || null, cod = $("bCod").value.trim();
+          if (!nome) { $("bNome").focus(); return; }
+          if (!vv || !(vv.v > 0)) { $("bValor").focus(); return; }
+          const file = $("bFile") && $("bFile").files && $("bFile").files[0];
+          const pt = parseInt($("bParcTot").value, 10), pa = parseInt($("bParcAt").value, 10) || 1;
+          const obsNova = ($("bObs") && $("bObs").value.trim().slice(0, 1000)) || "";
+          const newBid = await addBoleto(cap(nome), vv.v, vence, cod, Object.assign({ obs: obsNova, aba: ABA, repete: ($("bFreq") && $("bFreq").value) || null }, pt >= 2 ? { parcelas: pt, parcela: Math.min(Math.max(1, pa), pt) } : {}));
+          bolFormOpen = false; renderPanel();
+          if (file) { const b0 = boletos().find((x) => x.id === newBid); if (b0) await attachToBoleto(b0, file); }
+          pushChat("santos", "Anotei o boleto " + nome.toLowerCase() + ": " + fmt(vv.v) + (vence ? ", vence " + fmtDue(vence) : "") + ".");
+        } },
+          el("p", { class: "edit-title", text: "Nova conta" }),
+          el("label", { class: "full" }, "Nome da conta", el("input", { id: "bNome", type: "text", placeholder: "Ex.: Luz, Internet, Cartão" })),
+          el("label", {}, "Valor", el("input", { id: "bValor", type: "text", inputmode: "decimal", placeholder: "150,00" })),
+          el("label", {}, "Vencimento", el("input", { id: "bVence", type: "date" })),
+          el("label", {}, "Parcelas (opcional)", el("input", { id: "bParcTot", type: "number", inputmode: "numeric", min: "2", max: "999", placeholder: "Ex.: 50" })),
+          el("label", {}, "Esta é a parcela nº", el("input", { id: "bParcAt", type: "number", inputmode: "numeric", min: "1", max: "999", placeholder: "1" })),
+          el("label", { class: "full" }, "Pagamento (frequência)", freqSelect("bFreq", "mensal")),
+          assetsNs ? el("label", { class: "full" }, "PDF ou foto do boleto (opcional)", el("input", { id: "bFile", type: "file", accept: "application/pdf,image/*", class: "file-in" })) : null,
+          el("label", { class: "full" }, "Informações (opcional, ficam para todo mês)", el("textarea", { id: "bObs", rows: "3", maxlength: "1000", placeholder: "Uma por linha. Ex.: Unidade consumidora: 12345678", style: "background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--fg);width:100%;min-height:96px;resize:vertical;font-family:inherit" })),
+          el("label", { class: "full" }, "Código do boleto (opcional)", el("input", { id: "bCod", type: "text", inputmode: "numeric", placeholder: "Cole a linha digitável para copiar na hora de pagar" })),
+          el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { bolFormOpen = false; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar boleto" })));
+        p.append(f);
+      } else {
+        p.append(el("button", { type: "button", class: "add-main", id: "novaConta", text: "+ Nova conta", onclick: () => { bolFormOpen = true; renderPanel(); setTimeout(() => { try { $("bNome").focus(); } catch {} }, 30); } }));
+      }
+      if (!all.length) {
+        p.append(el("div", { class: "empty" }, el("p", { text: "Anote aqui os boletos que você precisa pagar. Eu aviso no Resumo quando estiverem perto de vencer. Pode falar assim:" }), chips(["Boleto da luz de 150 vence dia 10", "Tenho que pagar 89,90 da internet dia 15"])));
+        return;
+      }
+      const bolRow = bolRowF;
       if (cur === "pagas") {
         const pagas = all.filter((b) => b.pago);
         if (!pagas.length) { p.append(el("div", { class: "empty" }, el("p", { text: "Nenhuma conta paga ainda. Quando você marcar uma conta como paga, ela sai da lista e vem para cá, separada por mês." }))); return; }
@@ -3914,7 +3896,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "9/dez/2026 (aba Fixas)";
+  const APP_VERSAO = "10/dez/2026 (abre no lugar)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
