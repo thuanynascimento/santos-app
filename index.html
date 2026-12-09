@@ -3092,7 +3092,7 @@ window.__startSantos = () => {
         const info = dueInfo(b), open_ = openBol === b.id;
         const row = el("button", { type: "button", class: "mov", "aria-expanded": String(open_), onclick: () => { openBol = open_ ? null : b.id; renderPanel(); } },
           el("span", { class: "mov-ico " + (b.pago ? "in" : "wallet-ico"), text: b.pago ? "✓" : "$", "aria-hidden": "true" }),
-          el("span", { class: "mov-main" }, el("div", { class: "mov-desc" }, b.nome, b.anexo ? el("span", { class: "clip", text: "  · PDF" }) : null), el("div", { class: "bol-sub" }, el("span", { class: "due " + info.cls, text: isFuture(b) ? (b.vence ? "Vence " + fmtDue(b.vence) : "Volta em " + fmtDue(b.desde)) : info.text }), b.vence && !b.pago && !isFuture(b) && info.text.indexOf("/") < 0 ? el("span", { text: fmtDue(b.vence) }) : null, b.parcelas ? el("span", { class: "due" + (b.pago ? "" : " soon"), text: cap(parcLabel(b)) + (b.pago ? "" : " · faltam " + (b.parcelas - (b.parcela || 1) + 1)) }) : FREQ[b.repete] && !b.pago ? el("span", { text: "· " + freqTexto(b) }) : null), b.obs ? el("div", { class: "mov-sub obs-prev", text: b.obs.split("\n").filter(Boolean).join(" · ") }) : null),
+          el("span", { class: "mov-main" }, el("div", { class: "mov-desc" }, b.nome, b.anexo ? el("span", { class: "clip", text: "  · PDF" }) : null), el("div", { class: "bol-sub" }, ...(b.repete === "semanal" && b.vence && !b.pago ? [el("span", { class: "due " + (daysUntil(b.vence) < 0 ? "late" : daysUntil(b.vence) === 0 ? "soon" : ""), text: (daysUntil(b.vence) < 0 ? "Atrasada · " : daysUntil(b.vence) === 0 ? "Hoje · " : "") + cap(freqTexto(b)) })] : [el("span", { class: "due " + info.cls, text: isFuture(b) ? (b.vence ? "Vence " + fmtDue(b.vence) : "Volta em " + fmtDue(b.desde)) : info.text }), b.vence && !b.pago && !isFuture(b) && info.text.indexOf("/") < 0 ? el("span", { text: fmtDue(b.vence) }) : null, b.parcelas ? el("span", { class: "due" + (b.pago ? "" : " soon"), text: cap(parcLabel(b)) + (b.pago ? "" : " · faltam " + (b.parcelas - (b.parcela || 1) + 1)) }) : FREQ[b.repete] && !b.pago ? el("span", { text: "· " + freqTexto(b) }) : null])), b.obs ? el("div", { class: "mov-sub obs-prev", text: b.obs.split("\n").filter(Boolean).join(" · ") }) : null),
           el("span", { class: "mov-val num" + (b.valor ? "" : " mov-sub") }, b.valor ? fmt(b.valor) : b.pago ? "Quitado" : "Sem valor", b.valor && FREQ_UN[b.repete] ? el("small", { class: "per", text: "por " + (b.repete === "semanal" ? "semana" : "dia") }) : null));
         const line = el("div", { class: "bline" + (b.pago ? " pago" : "") }, row, el("button", { type: "button", class: "item-edit", "aria-label": "Editar a conta " + b.nome, title: "Editar conta", onclick: () => { openBol = open_ ? null : b.id; confirmBol = null; renderPanel(); setTimeout(() => { try { $("eNome").focus(); } catch {} }, 30); } }, svgPen()), !b.pago && (b.repete === "semanal" || b.repete === "diaria") && !isFuture(b) ? el("button", { type: "button", class: "nao-paguei paguei-ja", "aria-label": "Paguei " + b.nome, title: "Paguei", onclick: async () => { if (!(b.valor > 0)) { openBol = b.id; renderPanel(); showTip("Coloque o valor no campo Valor e toque em Paguei."); return; } const r = await payBoleto(b, null); pushChat("santos", r.text); } }, "Paguei") : null, (!b.pago && (b.repete === "semanal" || b.repete === "diaria") && !isFuture(b)) ? null : b.pago ? el("button", { type: "button", class: "nao-paguei", "aria-label": "Não paguei " + b.nome + ": voltar para a lista", title: "Não paguei: voltar para a lista", onclick: async () => { openBol = null; await unpayBoleto(b); pushChat("santos", "Voltei a conta " + b.nome.toLowerCase() + " para a lista de contas a pagar e tirei o valor do extrato e da carteira. Se foi sem querer, diga: desfaz."); } }, "Não paguei") : el("button", { type: "button", class: "item-del", "aria-label": "Excluir a conta " + b.nome, title: "Excluir conta", onclick: () => { confirmBol = confirmBol === b.id ? null : b.id; renderPanel(); } }, svgX()));
         const out = [line];
@@ -3143,7 +3143,10 @@ window.__startSantos = () => {
             if (vv && vv.v > 0 && !b.valorPadrao) next.valorPadrao = null;
             next.repete = $("eRep").value || null;
             const dSem = $("eDiaSem") && $("eDiaSem").value;
-            if (dSem !== "" && dSem != null) { const w = +dSem; if (!next.repete) next.repete = "semanal"; if (next.repete === "semanal" && (!next.vence || dateOf(next.vence).getDay() !== w)) next.vence = proximoDiaSemana(w); }
+            if (next.repete === "semanal") {
+              if (dSem === "" || dSem == null) { if (!b.vence) { $("eDiaSem").focus(); showTip("Escolha o dia da semana em que você paga."); return; } next.vence = b.vence; }
+              else { const w = +dSem; next.vence = b.vence && dateOf(b.vence).getDay() === w ? b.vence : proximoDiaSemana(w); }
+            }
             const ept = parseInt($("eParcTot").value, 10), epa = parseInt($("eParcAt").value, 10) || 1;
             if (ept >= 2) { next.parcelas = ept; next.parcela = Math.min(Math.max(1, epa), ept); if (!next.repete || next.repete === "anual") next.repete = "mensal"; } else { next.parcelas = null; next.parcela = null; }
             undoStack.push({ kind: "restore", id: b.id, prev: bolBody(b) });
@@ -3153,11 +3156,11 @@ window.__startSantos = () => {
             el("p", { class: "edit-title", text: "Editar conta" }),
             el("label", { class: "full" }, "Nome da conta", el("input", { id: "eNome", type: "text", value: b.nome, maxlength: "60" })),
             el("label", {}, "Valor", el("input", { id: "eValor", type: "text", inputmode: "decimal", value: b.valor ? b.valor.toFixed(2).replace(".", ",") : "", placeholder: "0,00" })),
-            el("label", {}, "Vencimento", el("input", { id: "eVence", type: "date", value: b.vence || "" })),
+            el("label", { id: "eVenceLab", hidden: b.repete === "semanal" }, "Vencimento", el("input", { id: "eVence", type: "date", value: b.vence || "" })),
             el("label", {}, "Parcelas (opcional)", el("input", { id: "eParcTot", type: "number", inputmode: "numeric", min: "2", max: "999", value: b.parcelas || "", placeholder: "Sem parcelas" })),
             el("label", {}, "Parcela atual", el("input", { id: "eParcAt", type: "number", inputmode: "numeric", min: "1", max: "999", value: b.parcelas ? (b.parcela || 1) : "", placeholder: "1" })),
-            el("label", { class: "full" }, "Pagamento (frequência)", freqSelect("eRep", b.repete)),
-            el("label", { class: "full" }, "Dia da semana (para conta semanal)", (() => { const sel = el("select", { id: "eDiaSem", class: "cat-sel" }); sel.append(el("option", { value: "", text: "—" })); DIAS_SEM.forEach((d, i) => { const o = el("option", { value: String(i), text: cap(d) }); if (b.repete === "semanal" && b.vence && dateOf(b.vence).getDay() === i) o.selected = true; sel.append(o); }); return sel; })()),
+            el("label", { class: "full" }, "Pagamento (frequência)", (() => { const sel = freqSelect("eRep", b.repete); sel.addEventListener("change", () => { const sem = sel.value === "semanal"; $("eVenceLab").hidden = sem; $("eDiaLab").hidden = !sem; }); return sel; })()),
+            el("label", { class: "full", id: "eDiaLab", hidden: b.repete !== "semanal" }, "Dia da semana", (() => { const sel = el("select", { id: "eDiaSem", class: "cat-sel" }); sel.append(el("option", { value: "", text: "—" })); DIAS_SEM.forEach((d, i) => { const o = el("option", { value: String(i), text: cap(d) }); if (b.repete === "semanal" && b.vence && dateOf(b.vence).getDay() === i) o.selected = true; sel.append(o); }); return sel; })()),
             el("label", { class: "full" }, "Código do boleto", el("input", { id: "eCod", type: "text", inputmode: "numeric", value: b.codigo || "", placeholder: "Opcional" })),
             el("label", { class: "full" }, "Informações (ficam para todo mês)", (() => { const ta = el("textarea", { id: "eObs", rows: "4", maxlength: "1000", placeholder: "Uma informação por linha. Ex.:\nUnidade consumidora: 12345678\nTitular: ...", style: "background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--fg);width:100%;min-height:96px;resize:vertical;font-family:inherit" }); ta.value = b.obs || ""; return ta; })()),
             el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { openBol = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar alterações" }))));
@@ -3255,7 +3258,10 @@ window.__startSantos = () => {
       else if (bolFormOpen) {
         const f = el("form", { class: "bform", onsubmit: async (e) => {
           e.preventDefault();
-          const nome = $("bNome").value.trim(), vv = findValue(norm($("bValor").value).replace(/^r\$\s*/, "")), vence = $("bVence").value || null, cod = $("bCod").value.trim();
+          const nome = $("bNome").value.trim(), vv = findValue(norm($("bValor").value).replace(/^r\$\s*/, "")), cod = $("bCod").value.trim();
+          let vence = $("bVence").value || null;
+          const ehSemanal = !!($("bFreq") && $("bFreq").value === "semanal");
+          if (ehSemanal) { const ds = $("bDiaSem").value; if (ds === "") { $("bDiaSem").focus(); showTip("Escolha o dia da semana em que você paga."); return; } vence = proximoDiaSemana(+ds); }
           if (!nome) { $("bNome").focus(); return; }
           if (!vv || !(vv.v > 0)) { $("bValor").focus(); return; }
           const file = $("bFile") && $("bFile").files && $("bFile").files[0];
@@ -3264,15 +3270,16 @@ window.__startSantos = () => {
           const newBid = await addBoleto(cap(nome), vv.v, vence, cod, Object.assign({ obs: obsNova, aba: ABA, repete: ($("bFreq") && $("bFreq").value) || null }, pt >= 2 ? { parcelas: pt, parcela: Math.min(Math.max(1, pa), pt) } : {}));
           bolFormOpen = false; renderPanel();
           if (file) { const b0 = boletos().find((x) => x.id === newBid); if (b0) await attachToBoleto(b0, file); }
-          pushChat("santos", "Anotei o boleto " + nome.toLowerCase() + ": " + fmt(vv.v) + (vence ? ", vence " + fmtDue(vence) : "") + ".");
+          pushChat("santos", "Anotei a conta " + nome.toLowerCase() + ": " + fmt(vv.v) + (ehSemanal && vence ? ", " + freqTexto({ repete: "semanal", vence }) : vence ? ", vence " + fmtDue(vence) : "") + ".");
         } },
           el("p", { class: "edit-title", text: "Nova conta" }),
           el("label", { class: "full" }, "Nome da conta", el("input", { id: "bNome", type: "text", placeholder: "Ex.: Luz, Internet, Cartão" })),
           el("label", {}, "Valor", el("input", { id: "bValor", type: "text", inputmode: "decimal", placeholder: "150,00" })),
-          el("label", {}, "Vencimento", el("input", { id: "bVence", type: "date" })),
+          el("label", { id: "bVenceLab" }, "Vencimento", el("input", { id: "bVence", type: "date" })),
           el("label", {}, "Parcelas (opcional)", el("input", { id: "bParcTot", type: "number", inputmode: "numeric", min: "2", max: "999", placeholder: "Ex.: 50" })),
           el("label", {}, "Esta é a parcela nº", el("input", { id: "bParcAt", type: "number", inputmode: "numeric", min: "1", max: "999", placeholder: "1" })),
-          el("label", { class: "full" }, "Pagamento (frequência)", freqSelect("bFreq", "mensal")),
+          el("label", { class: "full" }, "Pagamento (frequência)", (() => { const sel = freqSelect("bFreq", "mensal"); sel.addEventListener("change", () => { const sem = sel.value === "semanal"; $("bVenceLab").hidden = sem; $("bDiaLab").hidden = !sem; }); return sel; })()),
+          el("label", { class: "full", id: "bDiaLab", hidden: true }, "Dia da semana", (() => { const sel = el("select", { id: "bDiaSem", class: "cat-sel" }); sel.append(el("option", { value: "", text: "Escolha o dia" })); DIAS_SEM.forEach((d, i) => sel.append(el("option", { value: String(i), text: cap(d) }))); return sel; })()),
           assetsNs ? el("label", { class: "full" }, "PDF ou foto do boleto (opcional)", el("input", { id: "bFile", type: "file", accept: "application/pdf,image/*", class: "file-in" })) : null,
           el("label", { class: "full" }, "Informações (opcional, ficam para todo mês)", el("textarea", { id: "bObs", rows: "3", maxlength: "1000", placeholder: "Uma por linha. Ex.: Unidade consumidora: 12345678", style: "background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--fg);width:100%;min-height:96px;resize:vertical;font-family:inherit" })),
           el("label", { class: "full" }, "Código do boleto (opcional)", el("input", { id: "bCod", type: "text", inputmode: "numeric", placeholder: "Cole a linha digitável para copiar na hora de pagar" })),
@@ -3905,7 +3912,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "10/dez/2026 (semanais)";
+  const APP_VERSAO = "10/dez/2026 (toda semana)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
