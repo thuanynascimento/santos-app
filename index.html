@@ -3091,14 +3091,57 @@ window.__startSantos = () => {
     return box;
   }
 
+  // Aba "Fixas": todas as contas fixas da aba, uma linha por conta, com a situação deste mês
+  function renderFixas(p, ABA, key) {
+    const ymA = ymNow();
+    const todas = boletos().filter((b) => (b.aba || null) === ABA);
+    const grupos = {};
+    for (const b of todas) { const k = norm(b.nome); (grupos[k] = grupos[k] || []).push(b); }
+    const linhas = Object.values(grupos).map((lst) => {
+      const doMes = lst.filter((b) => b.vence && b.vence.slice(0, 7) === ymA);
+      const pagaMes = doMes.find((b) => b.pago) || lst.find((b) => b.pago && b.pagoEm && ymOf(b.pagoEm) === ymA && (!b.vence || b.vence.slice(0, 7) <= ymA));
+      const abertas = lst.filter((b) => !b.pago).sort((x, y) => ((x.vence || "9999") < (y.vence || "9999") ? -1 : 1));
+      const atual = pagaMes || doMes.find((b) => !b.pago) || abertas[0] || lst.slice().sort((x, y) => (y.pagoEm || 0) - (x.pagoEm || 0))[0];
+      const prox = abertas.find((b) => b !== atual);
+      return { atual, prox, paga: !!(pagaMes && atual === pagaMes) };
+    }).filter((x) => x.atual);
+    const dia = (b) => b.vence ? +b.vence.slice(8, 10) : 99;
+    linhas.sort((x, y) => dia(x.atual) - dia(y.atual) || norm(x.atual.nome).localeCompare(norm(y.atual.nome)));
+    if (!linhas.length) { p.append(el("div", { class: "empty" }, el("p", { text: "Nenhuma conta fixa ainda. Toque em Contas e depois em + Nova conta, ou diga: boleto da luz de 150 vence dia 10." }))); return; }
+    const mensal = linhas.filter((x) => x.atual.repete !== "anual").reduce((t, x) => t + (x.atual.valor || 0) * (x.atual.repete === "semanal" ? 4 : x.atual.repete === "diaria" ? 30 : 1), 0);
+    const nPagas = linhas.filter((x) => x.paga).length;
+    p.append(el("div", { class: "split-fixa" },
+      el("div", {}, el("span", { class: "label", text: "Total das fixas por mês" }), el("b", { class: "num", text: fmt(mensal) })),
+      el("div", {}, el("span", { class: "label", text: "Pagas em " + ymLabel(ymA).split(" ")[0] }), el("b", { class: "num", text: nPagas + " de " + linhas.length }))));
+    p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Todas as contas fixas" }), el("span", { class: "mov-sub", text: linhas.length + (linhas.length === 1 ? " conta" : " contas") + " · toque para abrir" })));
+    const box = el("div", { class: "list" });
+    for (const { atual: b, prox, paga } of linhas) {
+      const freq = b.repete === "anual" ? "todo ano" : b.repete === "semanal" ? "toda semana" : b.repete === "diaria" ? "todo dia" : b.vence ? "todo dia " + dia(b) : "todo mês";
+      let st, cls;
+      if (paga) { st = "Paga em " + (b.pagoEm ? new Date(b.pagoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "—"); cls = "ok"; }
+      else if (b.vence && daysUntil(b.vence) < 0) { st = "Atrasada · venceu " + fmtDue(b.vence); cls = "late"; }
+      else if (b.vence) { st = (isFuture(b) ? "Próxima " : "Vence ") + fmtDue(b.vence); cls = "soon"; }
+      else { st = "Sem data"; cls = ""; }
+      box.append(el("div", { class: "bline" + (paga ? " pago" : "") }, el("button", { type: "button", class: "mov", onclick: () => { subView[key] = paga ? "pagas" : "contas"; openBol = b.id; renderPanel(); } },
+        el("span", { class: "mov-ico " + (paga ? "in" : "wallet-ico"), text: paga ? "✓" : "$", "aria-hidden": "true" }),
+        el("span", { class: "mov-main" }, el("div", { class: "mov-desc", text: b.nome }),
+          el("div", { class: "bol-sub" }, el("span", { class: "due " + (cls === "late" ? "late" : cls === "ok" ? "pago-chip" : "soon"), text: st }), el("span", { class: "mov-sub", text: " " + freq + (b.parcelas ? " · " + parcLabel(b) : "") + (paga && prox && prox.vence ? " · próxima " + fmtDue(prox.vence) : "") }))),
+        el("span", { class: "mov-val num" + (b.valor ? "" : " mov-sub") }, b.valor ? fmt(b.valor) : "Sem valor", b.valor && FREQ_UN[b.repete] ? el("small", { class: "per", text: "por " + (b.repete === "semanal" ? "semana" : "dia") }) : null))));
+    }
+    p.append(box);
+    p.append(el("p", { class: "mov-sub", text: "Verde = já paga neste mês. Para pagar, editar ou excluir, toque na conta. O que foi pago e gasto no mês fica em Extrato." }));
+  }
+
   function renderContasPanel(p, ABA) {
       const key = ABA || "contas";
       const cur = subView[key] || "contas";
       p.append(el("div", { class: "seg", role: "tablist" },
         el("button", { type: "button", role: "tab", id: "seg-contas", "aria-selected": String(cur === "contas"), text: "Contas", onclick: () => { subView[key] = "contas"; renderPanel(); } }),
+        el("button", { type: "button", role: "tab", id: "seg-fixas", "aria-selected": String(cur === "fixas"), text: "Fixas", onclick: () => { subView[key] = "fixas"; renderPanel(); } }),
         el("button", { type: "button", role: "tab", id: "seg-pagas", "aria-selected": String(cur === "pagas"), text: "Pagas", onclick: () => { subView[key] = "pagas"; renderPanel(); } }),
         el("button", { type: "button", role: "tab", id: "seg-extrato", "aria-selected": String(cur === "extrato"), text: "Extrato", onclick: () => { subView[key] = "extrato"; renderPanel(); } })));
       if (cur === "extrato") { renderExtrato(p, ABA); return; }
+      if (cur === "fixas") { renderFixas(p, ABA, key); return; }
       if (cur === "contas") renderEntradas(p, ABA);
       const all = boletos().filter((b) => (b.aba || null) === ABA);
       let open = openBoletos(ABA), future = all.filter(isFuture);
@@ -3871,7 +3914,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "9/dez/2026 (painel)";
+  const APP_VERSAO = "9/dez/2026 (aba Fixas)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
