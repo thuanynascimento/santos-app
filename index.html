@@ -3120,7 +3120,7 @@ window.__startSantos = () => {
             const ept = parseInt($("eParcTot").value, 10), epa = parseInt($("eParcAt").value, 10) || 1;
             if (ept >= 2) { next.parcelas = ept; next.parcela = Math.min(Math.max(1, epa), ept); if (!next.repete || next.repete === "anual") next.repete = "mensal"; } else { next.parcelas = null; next.parcela = null; }
             undoStack.push({ kind: "restore", id: b.id, prev: bolBody(b) });
-            openBol = null; await put(b.id, next);
+            await put(b.id, next); // continua aberta até tocar em Fechar
             pushChat("santos", "Atualizei " + next.nome.toLowerCase() + ": " + (next.valor ? fmt(next.valor) : "sem valor") + (next.vence ? ", vence " + fmtDue(next.vence) : "") + (next.repete === "semanal" && next.vence ? " (" + freqTexto(next) + ")" : "") + (next.parcelas ? ", " + parcLabel(next) : "") + ".");
           } },
             el("p", { class: "edit-title", text: "Editar conta" }),
@@ -3133,7 +3133,7 @@ window.__startSantos = () => {
             el("label", { class: "full", id: "eDiaLab", hidden: b.repete !== "semanal" }, "Dia da semana", (() => { const sel = el("select", { id: "eDiaSem", class: "cat-sel" }); sel.append(el("option", { value: "", text: "—" })); DIAS_SEM.forEach((d, i) => { const o = el("option", { value: String(i), text: cap(d) }); if (b.repete === "semanal" && b.vence && dateOf(b.vence).getDay() === i) o.selected = true; sel.append(o); }); return sel; })()),
             el("label", { class: "full" }, "Código do boleto", el("input", { id: "eCod", type: "text", inputmode: "numeric", value: b.codigo || "", placeholder: "Opcional" })),
             el("label", { class: "full" }, "Informações (ficam para todo mês)", (() => { const ta = el("textarea", { id: "eObs", rows: "4", maxlength: "1000", placeholder: "Uma informação por linha. Ex.:\nUnidade consumidora: 12345678\nTitular: ...", style: "background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--fg);width:100%;min-height:96px;resize:vertical;font-family:inherit" }); ta.value = b.obs || ""; return ta; })()),
-            el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { openBol = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar alterações" }))));
+            el("div", { class: "row-btns" }, el("button", { type: "button", class: "btn ghost", text: "Fechar", onclick: () => { openBol = null; renderPanel(); } }), el("button", { type: "submit", class: "btn", text: "Salvar alterações" }))));
         }
         if (!b.pago) acts.append(el("button", { type: "button", class: "btn", text: "Paguei", onclick: async () => {
           const inp = $("eValor");
@@ -3146,10 +3146,10 @@ window.__startSantos = () => {
             const upd = { ...bolBody(b), nome: cap(nomeIn.value.trim() || b.nome), vence: venceIn ? (venceIn.value || null) : b.vence };
             await put(b.id, upd); alvo = { id: b.id, ...upd };
           }
-          openBol = null;
+          // continua aberta depois de pagar (na aba Fixas a conta fica ali, verde)
           const r = await payBoleto(alvo, valor); pushChat("santos", r.text); speak(r.spoken || r.text);
         } }));
-        else acts.append(el("button", { type: "button", class: "btn ghost", text: "Marcar como não pago", onclick: async () => { openBol = null; await unpayBoleto(b); pushChat("santos", "Voltei o boleto " + b.nome.toLowerCase() + " para a pagar e tirei o gasto do extrato."); } }));
+        else acts.append(el("button", { type: "button", class: "btn ghost", text: "Marcar como não pago", onclick: async () => { await unpayBoleto(b); pushChat("santos", "Voltei o boleto " + b.nome.toLowerCase() + " para a pagar e tirei o gasto do extrato."); } }));
         acts.append(el("button", { type: "button", class: "danger", text: "Excluir conta", onclick: () => { confirmBol = b.id; renderPanel(); } }));
         return [...out, acts];
       };
@@ -3934,7 +3934,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "11/dez/2026 (abas separadas)";
+  const APP_VERSAO = "11/dez/2026 (conta fica aberta)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
