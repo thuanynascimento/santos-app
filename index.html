@@ -235,6 +235,9 @@ button { cursor: pointer; }
 .bform { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
 .bform label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; min-width: 0; }
 .bform .full { grid-column: 1 / -1; }
+input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; max-width: 100%; min-width: 0; min-height: 44px; text-align: left; }
+input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value { text-align: left; }
+.bform input, .bform select { box-sizing: border-box; max-width: 100%; }
 .bform input { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 16px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--fg); min-width: 0; width: 100%; }
 .bline { display: flex; align-items: stretch; border-top: 1px solid var(--line); }
 .list > .bline:first-child { border-top: 0; }
@@ -2936,6 +2939,7 @@ window.__startSantos = () => {
       if (nome === m.descricao && Math.abs(valor - m.valor) < 0.005 && !mudouQuando && cat === m.categoria) { openMov = null; renderPanel(); return; }
       undoStack.push({ kind: "restore", id: m.id, prev: movBody(m) });
       await put(m.id, { ...movBody(m), descricao: nome, valor, categoria: cat, em: mudouQuando ? em : m.em }); // continua aberto até Fechar
+      { const bl = boletos().find((b) => b.movId === m.id && b.pago); if (bl && (Math.abs(valor - bl.valor) >= 0.005 || nome !== bl.nome || mudouQuando)) await put(bl.id, { ...bolBody(bl), valor, nome, pagoEm: mudouQuando ? em : bl.pagoEm }); }
       const mud = [];
       if (nome !== m.descricao) mud.push("nome para " + nome);
       if (cat !== m.categoria) mud.push("categoria para " + (cat === "Entrada" ? "outras entradas" : cat.toLowerCase()));
@@ -3147,8 +3151,8 @@ window.__startSantos = () => {
             el("p", { class: "edit-title", text: "Editar conta" }),
             el("label", { class: "full" }, "Nome da conta", el("input", { id: "eNome", type: "text", value: b.nome, maxlength: "60" })),
             el("label", {}, "Valor", el("input", { id: "eValor", type: "text", inputmode: "decimal", value: b.valor ? b.valor.toFixed(2).replace(".", ",") : "", placeholder: "0,00" })),
-            el("label", { id: "eVenceLab", hidden: b.repete === "semanal" }, "Vencimento", el("input", { id: "eVence", type: "date", value: b.vence || "" })),
-            b.pago ? el("label", {}, "Data do pagamento", el("input", { id: "ePagoEm", type: "date", value: b.pagoEm ? isoOf(new Date(b.pagoEm)) : "" })) : null,
+            el("label", { id: "eVenceLab", class: "full", hidden: b.repete === "semanal" }, "Vencimento", el("input", { id: "eVence", type: "date", value: b.vence || "" })),
+            b.pago ? el("label", { class: "full" }, "Data do pagamento", el("input", { id: "ePagoEm", type: "date", value: b.pagoEm ? isoOf(new Date(b.pagoEm)) : "" })) : null,
             el("label", {}, "Parcelas (opcional)", el("input", { id: "eParcTot", type: "number", inputmode: "numeric", min: "2", max: "999", value: b.parcelas || "", placeholder: "Sem parcelas" })),
             el("label", {}, "Parcela atual", el("input", { id: "eParcAt", type: "number", inputmode: "numeric", min: "1", max: "999", value: b.parcelas ? (b.parcela || 1) : "", placeholder: "1" })),
             el("label", { class: "full" }, "Pagamento (frequência)", (() => { const sel = freqSelect("eRep", b.repete); sel.addEventListener("change", () => { const sem = sel.value === "semanal"; $("eVenceLab").hidden = sem; $("eDiaLab").hidden = !sem; }); return sel; })()),
@@ -3957,7 +3961,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "12/dez/2026 (excluir com escolha)";
+  const APP_VERSAO = "10/dez/2026 (editar conta paga)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
