@@ -1281,15 +1281,21 @@ window.__startSantos = () => {
     undoStack.push({ kind: "fn", run: async () => { await del(movId); if (proxId) await del(proxId); await put(b.id, prev); } });
     return { text: "Boleto " + b.nome.toLowerCase() + (b.parcelas ? " (" + parcLabel(b) + ")" : "") + " pago: " + fmt(v) + ". Já lancei como gasto. Na carteira" + (b.aba ? " da aba" : "") + ": " + fmt(saldo(b.aba || null)) + "." + proxTxt, spoken: "Boleto " + b.nome.toLowerCase() + " pago. Lancei " + fmtSpoken(v) + " como gasto.", tab: "contas" };
   }
-  async function deleteBoleto(b) {
+  async function deleteBoleto(b, manterPagamento) {
     const ids = [b.id];
     let nx = b.proxId;
     while (nx && docs[nx] && !ids.includes(nx)) { if (!docs[nx].pago) ids.push(nx); nx = docs[nx].proxId; }
     for (const o of boletos()) if (!ids.includes(o.id) && !o.pago && isFuture(o) && norm(o.nome) === norm(b.nome)) ids.push(o.id);
     const prevs = ids.map((id) => [id, { ...bolBody({ id, ...docs[id] }), anexo: null, anexoNome: null, anexoTipo: null }]);
     for (const id of ids) { const a = docs[id] && docs[id].anexo; if (a && assetsNs) assetsNs.delete(a).catch(() => {}); }
-    // o valor pago dessa conta sai do extrato e do gráfico junto
+    // o valor pago dessa conta sai do extrato e do gráfico junto (a não ser que ela escolha manter)
     const movIds = ids.map((id) => docs[id] && docs[id].movId).filter((m) => m && docs[m]);
+    if (manterPagamento) {
+      for (const m of movIds) { prevs.push([m, { ...docs[m] }]); await put(m, { ...docs[m], manter: true }); }
+      for (const id of ids) await del(id);
+      undoStack.push({ kind: "patch", prevs });
+      return ids.length - 1;
+    }
     for (const m of movIds) prevs.push([m, { ...docs[m] }]);
     for (const id of ids) await del(id);
     for (const m of movIds) await del(m);
@@ -1478,7 +1484,7 @@ window.__startSantos = () => {
 
   /* ---------- achar registro para corrigir ---------- */
   const STOP = new Set("santos gasto gastos gastei entrada entradas registro lancamento compra pagamento despesa apaga apagar exclui excluir cancela cancelar remove remover retira retirar tira tirar corrige corrigir muda mudar altera alterar troca trocar atualiza edita arruma valor verdade para pra por foi nao era que com dos das do da de no na nos nas um uma uns umas o a os as e eu meu minha esse essa este esta aquele aquela ultimo ultima reais real certo errado".split(" "));
-  function movBody(m) { return { kind: "mov", tipo: m.tipo, valor: m.valor, categoria: m.categoria, descricao: m.descricao, em: m.em, criado: m.criado, aba: m.aba || null }; }
+  function movBody(m) { return { kind: "mov", tipo: m.tipo, valor: m.valor, categoria: m.categoria, descricao: m.descricao, em: m.em, criado: m.criado, aba: m.aba || null, ...(m.manter ? { manter: true } : {}) }; }
   function findMov(t, valor, fallbackLast) {
     const words = t.split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w));
     const wantTipo = /\bentrada\b/.test(t) ? "entrada" : /\b(gasto|despesa|compra|pagamento)\b/.test(t) ? "saida" : null;
@@ -2947,8 +2953,9 @@ window.__startSantos = () => {
     if (bolLig) return [row, el("div", { class: "mov mov-actions" }, fix,
       el("button", { type: "button", class: "btn ghost", text: "Não paguei — voltar para A pagar", onclick: async () => { await unpayBoleto(bolLig); pushChat("santos", "Voltei a conta " + bolLig.nome.toLowerCase() + " para a lista de contas a pagar e tirei o valor do extrato e da carteira. Se foi sem querer, diga: desfaz."); } }),
       confirmMov === m.id
-        ? el("div", { class: "confirm", style: "flex:1 1 100%" }, el("p", { text: "Excluir a conta " + bolLig.nome + " e este pagamento? Ela sai do extrato, da carteira e das contas fixas." }),
-            el("button", { type: "button", class: "danger", text: "Sim, excluir", onclick: async () => { confirmMov = null; openMov = null; await deleteBoleto(bolLig); pushChat("santos", "Excluí a conta " + bolLig.nome.toLowerCase() + " e o pagamento dela. Se foi sem querer, diga: desfaz."); } }),
+        ? el("div", { class: "confirm", style: "flex:1 1 100%" }, el("p", { text: "Excluir a conta " + bolLig.nome + "? Ela sai das contas e não volta nos próximos meses. E o pagamento?" }),
+            el("button", { type: "button", class: "btn", text: "Tirar da lista e manter no extrato", onclick: async () => { confirmMov = null; await deleteBoleto(bolLig, true); pushChat("santos", "Tirei a conta " + bolLig.nome.toLowerCase() + " da lista. O pagamento continua aqui no extrato. Se foi sem querer, diga: desfaz."); } }),
+            el("button", { type: "button", class: "danger", text: "Excluir da lista e do extrato", onclick: async () => { confirmMov = null; openMov = null; await deleteBoleto(bolLig); pushChat("santos", "Excluí a conta " + bolLig.nome.toLowerCase() + " e o pagamento dela (o valor voltou para a carteira). Se foi sem querer, diga: desfaz."); } }),
             el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { confirmMov = null; renderPanel(); } }))
         : el("button", { type: "button", class: "danger", text: "Excluir", onclick: () => { confirmMov = m.id; renderPanel(); } }),
       el("button", { type: "button", class: "btn ghost", text: "Fechar", onclick: () => { openMov = null; confirmMov = null; renderPanel(); } }))];
@@ -3073,9 +3080,11 @@ window.__startSantos = () => {
           el("span", { class: "mov-val num" + (b.valor ? "" : " mov-sub") }, b.valor ? fmt(b.valor) : b.pago ? "Quitado" : "Sem valor", b.valor && FREQ_UN[b.repete] ? el("small", { class: "per", text: "por " + (b.repete === "semanal" ? "semana" : "dia") }) : null));
         const line = el("div", { class: "bline" + (b.pago ? " pago" : "") }, row, el("button", { type: "button", class: "item-edit", "aria-label": "Editar a conta " + b.nome, title: "Editar conta", onclick: () => { openBol = open_ ? null : b.id; confirmBol = null; renderPanel(); setTimeout(() => { try { $("eNome").focus(); } catch {} }, 30); } }, svgPen()), !b.pago && (b.repete === "semanal" || b.repete === "diaria") && !isFuture(b) ? el("button", { type: "button", class: "nao-paguei paguei-ja", "aria-label": "Paguei " + b.nome, title: "Paguei", onclick: async () => { if (!(b.valor > 0)) { openBol = b.id; renderPanel(); showTip("Coloque o valor no campo Valor e toque em Paguei."); return; } const r = await payBoleto(b, null); pushChat("santos", r.text); } }, "Paguei") : null, (!b.pago && (b.repete === "semanal" || b.repete === "diaria") && !isFuture(b)) ? null : b.pago ? el("button", { type: "button", class: "nao-paguei", "aria-label": "Não paguei " + b.nome + ": voltar para a lista", title: "Não paguei: voltar para a lista", onclick: async () => { openBol = null; await unpayBoleto(b); pushChat("santos", "Voltei a conta " + b.nome.toLowerCase() + " para a lista de contas a pagar e tirei o valor do extrato e da carteira. Se foi sem querer, diga: desfaz."); } }, "Não paguei") : el("button", { type: "button", class: "item-del", "aria-label": "Excluir a conta " + b.nome, title: "Excluir conta", onclick: () => { confirmBol = confirmBol === b.id ? null : b.id; renderPanel(); } }, svgX()));
         const out = [line];
+        const pagoMov = b.pago && b.movId && docs[b.movId];
         const caixaExcluir = () => el("div", { class: "confirm", style: "flex:1 1 100%" },
-          el("p", { text: "Excluir a conta " + b.nome + "?" + (b.repete ? " Ela não volta mais nos próximos meses." : "") + (b.movId ? " O valor pago também sai do extrato e do gráfico." : "") }),
-          el("button", { type: "button", class: "danger", text: "Sim, excluir", onclick: async () => { confirmBol = null; openBol = null; await deleteBoleto(b); pushChat("santos", "Excluí a conta " + b.nome.toLowerCase() + ". Se foi sem querer, diga: desfaz."); } }),
+          el("p", { text: "Excluir a conta " + b.nome + "?" + (b.repete || b.proxId ? " Ela não volta mais nos próximos meses." : "") + (pagoMov ? " Ela já foi paga: o pagamento pode continuar no extrato ou sair também." : "") }),
+          pagoMov ? el("button", { type: "button", class: "btn", text: "Tirar da lista e manter no extrato", onclick: async () => { confirmBol = null; openBol = null; await deleteBoleto(b, true); pushChat("santos", "Tirei a conta " + b.nome.toLowerCase() + " da lista. O pagamento de " + fmt(b.valor) + " continua no extrato. Se foi sem querer, diga: desfaz."); } }) : null,
+          el("button", { type: "button", class: "danger", text: pagoMov ? "Excluir da lista e do extrato" : "Sim, excluir", onclick: async () => { confirmBol = null; openBol = null; await deleteBoleto(b); pushChat("santos", "Excluí a conta " + b.nome.toLowerCase() + (pagoMov ? " e o pagamento dela (o valor voltou para a carteira)" : "") + ". Se foi sem querer, diga: desfaz."); } }),
           el("button", { type: "button", class: "btn ghost", text: "Cancelar", onclick: () => { confirmBol = null; renderPanel(); } }));
         if (confirmBol === b.id && !open_) out.push(el("div", { class: "mov mov-actions" }, caixaExcluir()));
         if (!open_) return out;
@@ -3931,7 +3940,7 @@ window.__startSantos = () => {
     if (soltosFeito || !privDocs || !privDocs.config) return; soltosFeito = true;
     const usados = new Set(boletos().map((b) => b.movId).filter(Boolean));
     const velho = Date.now() - 2 * 60000;
-    for (const [k, d] of Object.entries(privDocs || docs)) if (d && d.kind === "mov" && d.categoria === "Contas fixas" && !usados.has(k) && (d.criado || d.em || 0) < velho) await del(k);
+    for (const [k, d] of Object.entries(privDocs || docs)) if (d && d.kind === "mov" && d.categoria === "Contas fixas" && !d.manter && !usados.has(k) && (d.criado || d.em || 0) < velho) await del(k);
   }
   // carteiras ajustadas no jeito antigo viram "ajuste + entradas - saídas" (o valor mostrado não muda agora)
   async function fixarCarteiras() {
@@ -3948,7 +3957,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "12/dez/2026 (editar e excluir)";
+  const APP_VERSAO = "12/dez/2026 (excluir com escolha)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
