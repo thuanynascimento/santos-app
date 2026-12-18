@@ -235,6 +235,8 @@ button { cursor: pointer; }
 .bform { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
 .bform label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; min-width: 0; }
 .bform .full { grid-column: 1 / -1; }
+.fixas-grupo { margin: 14px 2px 6px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.fixas-grupo.pagas { color: #30a98a; }
 input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; max-width: 100%; min-width: 0; min-height: 44px; text-align: left; }
 input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value { text-align: left; }
 .bform input, .bform select { box-sizing: border-box; max-width: 100%; }
@@ -3205,9 +3207,15 @@ window.__startSantos = () => {
       el("div", {}, el("span", { class: "label", text: "Total das fixas por mês" }), el("b", { class: "num", text: fmt(mensal) })),
       el("div", {}, el("span", { class: "label", text: "Pagas em " + ymLabel(ymA).split(" ")[0] }), el("b", { class: "num", text: nPagas + " de " + linhas.length }))));
     p.append(el("div", { class: "section-head" }, el("h2", { class: "section-title", text: "Todas as contas fixas" }), el("span", { class: "mov-sub", text: linhas.length + (linhas.length === 1 ? " conta" : " contas") + " · toque para abrir aqui" })));
-    const box = el("div", { class: "list" });
-    for (const { atual: b } of linhas) box.append(...bolRowF(b));
-    p.append(box);
+    const aPagar = linhas.filter((x) => !x.paga), jaPagas = linhas.filter((x) => x.paga);
+    if (aPagar.length) {
+      p.append(el("p", { class: "fixas-grupo", text: "A pagar (" + aPagar.length + ")" }));
+      const box = el("div", { class: "list" }); for (const { atual: b } of aPagar) box.append(...bolRowF(b)); p.append(box);
+    }
+    if (jaPagas.length) {
+      p.append(el("p", { class: "fixas-grupo pagas", text: "Já pagas (" + jaPagas.length + ")" }));
+      const box = el("div", { class: "list" }); for (const { atual: b } of jaPagas) box.append(...bolRowF(b)); p.append(box);
+    }
     p.append(el("p", { class: "mov-sub", text: "Verde = já paga neste mês. Toque na conta para pagar, editar ou marcar Não paguei. O que foi pago e gasto no mês fica em Extrato." }));
   }
 
@@ -3961,7 +3969,7 @@ window.__startSantos = () => {
     }
   }
   // uma vez só, na conta da dona: cria a aba Trabalho (clientes). Se ela excluir ou passar adiante, não volta.
-  const APP_VERSAO = "10/dez/2026 (editar conta paga)";
+  const APP_VERSAO = "18/dez/2026 (fixas: a pagar em cima)";
   let trabFeito = false;
   async function criarAbaTrabalho() {
     const ID = "aba-trabalho-2026-12";
